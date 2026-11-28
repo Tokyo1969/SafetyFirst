@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { site } from '../config/site'
 import { bearer, userFromToken } from './auth-admin'
+import { loadCompanyFill, prefillPdf } from './prefill'
 import { adminConfigured, adminRest } from './supabase-admin'
 
 // Pobieranie kupionego pliku z Konta (regulamin §6 ust. 2-3): POST /api/konto/pobierz { productId },
@@ -41,7 +42,7 @@ function ascii(text: string): string {
     .replace(/[^\x20-\x7e]/g, '')
 }
 
-export async function watermarkPdf(bytes: ArrayBuffer, label: string, meta: { buyer: string; order: string }): Promise<Uint8Array> {
+export async function watermarkPdf(bytes: ArrayBuffer | Uint8Array, label: string, meta: { buyer: string; order: string }): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(bytes)
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   const text = ascii(label)
@@ -165,6 +166,15 @@ export async function handleDownload(request: Request): Promise<Response> {
     const orderNumber = order?.order_number ?? ''
     const isPdf = file.mime_type === 'application/pdf' || file.storage_path.toLowerCase().endsWith('.pdf')
     if (isPdf) {
+      // Wstepne wypelnienie pol danymi firmy z panelu. Blad nie blokuje pobrania: wydajemy plik bez wypelnienia.
+      try {
+        const prof = ((await (await adminRest(`profiles?select=company_id&id=eq.${user.id}`)).json()) as { company_id: string | null }[])[0]
+        const fill = prof?.company_id ? await loadCompanyFill(prof.company_id) : null
+        const filled = fill ? await prefillPdf(bytes, fill) : null
+        if (filled) bytes = filled
+      } catch (e) {
+        console.error('download: wypelnienie pol', productId, e)
+      }
       const nip = order?.buyer_nip ? `, NIP ${order.buyer_nip.replace(/^PL/i, '')}` : ''
       const label = `Licencja dla: ${buyer}${nip} | Zamowienie ${orderNumber} z ${dateWarsaw(order?.paid_at ?? null)} | ${site.brand}, ${site.domain} | Kopiowanie i udostepnianie poza organizacja nabywcy zabronione`
       try {

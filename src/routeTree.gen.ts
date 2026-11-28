@@ -35,8 +35,15 @@ import { Route as WypadkiPrzyPracyRouteImport } from './routes/wypadki-przy-prac
 import { Route as ZamowienieRouteImport } from './routes/zamowienie'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminKategorieRouteImport } from './routes/admin.kategorie'
+import { Route as AdminKlienciRouteImport } from './routes/admin.klienci'
 import { Route as AdminUstawieniaRouteImport } from './routes/admin.ustawienia'
 import { Route as AdminZamowieniaRouteImport } from './routes/admin.zamowienia'
+import { Route as KontoIndexRouteImport } from './routes/konto.index'
+import { Route as KontoAnkietaRouteImport } from './routes/konto.ankieta'
+import { Route as KontoDokumentyRouteImport } from './routes/konto.dokumenty'
+import { Route as KontoFirmaRouteImport } from './routes/konto.firma'
+import { Route as KontoPracownicyRouteImport } from './routes/konto.pracownicy'
+import { Route as KontoZamowieniaRouteImport } from './routes/konto.zamowienia'
 import { Route as OchronaSrodowiskaIndexRouteImport } from './routes/ochrona-srodowiska.index'
 import { Route as OchronaSrodowiskaSlugRouteImport } from './routes/ochrona-srodowiska.$slug'
 import { Route as SklepIndexRouteImport } from './routes/sklep.index'
@@ -176,6 +183,11 @@ const AdminKategorieRoute = AdminKategorieRouteImport.update({
   path: '/kategorie',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminKlienciRoute = AdminKlienciRouteImport.update({
+  id: '/klienci',
+  path: '/klienci',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminUstawieniaRoute = AdminUstawieniaRouteImport.update({
   id: '/ustawienia',
   path: '/ustawienia',
@@ -185,6 +197,36 @@ const AdminZamowieniaRoute = AdminZamowieniaRouteImport.update({
   id: '/zamowienia',
   path: '/zamowienia',
   getParentRoute: () => AdminRoute,
+} as any)
+const KontoIndexRoute = KontoIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => KontoRoute,
+} as any)
+const KontoAnkietaRoute = KontoAnkietaRouteImport.update({
+  id: '/ankieta',
+  path: '/ankieta',
+  getParentRoute: () => KontoRoute,
+} as any)
+const KontoDokumentyRoute = KontoDokumentyRouteImport.update({
+  id: '/dokumenty',
+  path: '/dokumenty',
+  getParentRoute: () => KontoRoute,
+} as any)
+const KontoFirmaRoute = KontoFirmaRouteImport.update({
+  id: '/firma',
+  path: '/firma',
+  getParentRoute: () => KontoRoute,
+} as any)
+const KontoPracownicyRoute = KontoPracownicyRouteImport.update({
+  id: '/pracownicy',
+  path: '/pracownicy',
+  getParentRoute: () => KontoRoute,
+} as any)
+const KontoZamowieniaRoute = KontoZamowieniaRouteImport.update({
+  id: '/zamowienia',
+  path: '/zamowienia',
+  getParentRoute: () => KontoRoute,
 } as any)
 const OchronaSrodowiskaIndexRoute = OchronaSrodowiskaIndexRouteImport.update({
   id: '/ochrona-srodowiska/',
@@ -232,7 +274,7 @@ export interface FileRoutesByFullPath {
   '/kalkulator-kobize-samochody': typeof KalkulatorKobizeSamochodyRoute
   '/konsultacje-bhp': typeof KonsultacjeBhpRoute
   '/kontakt': typeof KontaktRoute
-  '/konto': typeof KontoRoute
+  '/konto': typeof KontoRouteWithChildren
   '/kontrola-i-audyt-bhp': typeof KontrolaIAudytBhpRoute
   '/koszyk': typeof KoszykRoute
   '/o-nas': typeof ONasRoute
@@ -248,12 +290,19 @@ export interface FileRoutesByFullPath {
   '/wypadki-przy-pracy': typeof WypadkiPrzyPracyRoute
   '/zamowienie': typeof ZamowienieRoute
   '/admin/kategorie': typeof AdminKategorieRoute
+  '/admin/klienci': typeof AdminKlienciRoute
   '/admin/ustawienia': typeof AdminUstawieniaRoute
   '/admin/zamowienia': typeof AdminZamowieniaRoute
+  '/konto/ankieta': typeof KontoAnkietaRoute
+  '/konto/dokumenty': typeof KontoDokumentyRoute
+  '/konto/firma': typeof KontoFirmaRoute
+  '/konto/pracownicy': typeof KontoPracownicyRoute
+  '/konto/zamowienia': typeof KontoZamowieniaRoute
   '/ochrona-srodowiska/$slug': typeof OchronaSrodowiskaSlugRoute
   '/sklep/$slug': typeof SklepSlugRoute
   '/wdrozenie-iso/$norma': typeof WdrozenieIsoNormaRoute
   '/admin/': typeof AdminIndexRoute
+  '/konto/': typeof KontoIndexRoute
   '/ochrona-srodowiska/': typeof OchronaSrodowiskaIndexRoute
   '/sklep/': typeof SklepIndexRoute
   '/wdrozenie-iso/': typeof WdrozenieIsoIndexRoute
@@ -268,7 +317,6 @@ export interface FileRoutesByTo {
   '/kalkulator-kobize-samochody': typeof KalkulatorKobizeSamochodyRoute
   '/konsultacje-bhp': typeof KonsultacjeBhpRoute
   '/kontakt': typeof KontaktRoute
-  '/konto': typeof KontoRoute
   '/kontrola-i-audyt-bhp': typeof KontrolaIAudytBhpRoute
   '/koszyk': typeof KoszykRoute
   '/o-nas': typeof ONasRoute
@@ -284,12 +332,19 @@ export interface FileRoutesByTo {
   '/wypadki-przy-pracy': typeof WypadkiPrzyPracyRoute
   '/zamowienie': typeof ZamowienieRoute
   '/admin/kategorie': typeof AdminKategorieRoute
+  '/admin/klienci': typeof AdminKlienciRoute
   '/admin/ustawienia': typeof AdminUstawieniaRoute
   '/admin/zamowienia': typeof AdminZamowieniaRoute
+  '/konto/ankieta': typeof KontoAnkietaRoute
+  '/konto/dokumenty': typeof KontoDokumentyRoute
+  '/konto/firma': typeof KontoFirmaRoute
+  '/konto/pracownicy': typeof KontoPracownicyRoute
+  '/konto/zamowienia': typeof KontoZamowieniaRoute
   '/ochrona-srodowiska/$slug': typeof OchronaSrodowiskaSlugRoute
   '/sklep/$slug': typeof SklepSlugRoute
   '/wdrozenie-iso/$norma': typeof WdrozenieIsoNormaRoute
   '/admin': typeof AdminIndexRoute
+  '/konto': typeof KontoIndexRoute
   '/ochrona-srodowiska': typeof OchronaSrodowiskaIndexRoute
   '/sklep': typeof SklepIndexRoute
   '/wdrozenie-iso': typeof WdrozenieIsoIndexRoute
@@ -306,7 +361,7 @@ export interface FileRoutesById {
   '/kalkulator-kobize-samochody': typeof KalkulatorKobizeSamochodyRoute
   '/konsultacje-bhp': typeof KonsultacjeBhpRoute
   '/kontakt': typeof KontaktRoute
-  '/konto': typeof KontoRoute
+  '/konto': typeof KontoRouteWithChildren
   '/kontrola-i-audyt-bhp': typeof KontrolaIAudytBhpRoute
   '/koszyk': typeof KoszykRoute
   '/o-nas': typeof ONasRoute
@@ -322,12 +377,19 @@ export interface FileRoutesById {
   '/wypadki-przy-pracy': typeof WypadkiPrzyPracyRoute
   '/zamowienie': typeof ZamowienieRoute
   '/admin/kategorie': typeof AdminKategorieRoute
+  '/admin/klienci': typeof AdminKlienciRoute
   '/admin/ustawienia': typeof AdminUstawieniaRoute
   '/admin/zamowienia': typeof AdminZamowieniaRoute
+  '/konto/ankieta': typeof KontoAnkietaRoute
+  '/konto/dokumenty': typeof KontoDokumentyRoute
+  '/konto/firma': typeof KontoFirmaRoute
+  '/konto/pracownicy': typeof KontoPracownicyRoute
+  '/konto/zamowienia': typeof KontoZamowieniaRoute
   '/ochrona-srodowiska/$slug': typeof OchronaSrodowiskaSlugRoute
   '/sklep/$slug': typeof SklepSlugRoute
   '/wdrozenie-iso/$norma': typeof WdrozenieIsoNormaRoute
   '/admin/': typeof AdminIndexRoute
+  '/konto/': typeof KontoIndexRoute
   '/ochrona-srodowiska/': typeof OchronaSrodowiskaIndexRoute
   '/sklep/': typeof SklepIndexRoute
   '/wdrozenie-iso/': typeof WdrozenieIsoIndexRoute
@@ -361,12 +423,19 @@ export interface FileRouteTypes {
     | '/wypadki-przy-pracy'
     | '/zamowienie'
     | '/admin/kategorie'
+    | '/admin/klienci'
     | '/admin/ustawienia'
     | '/admin/zamowienia'
+    | '/konto/ankieta'
+    | '/konto/dokumenty'
+    | '/konto/firma'
+    | '/konto/pracownicy'
+    | '/konto/zamowienia'
     | '/ochrona-srodowiska/$slug'
     | '/sklep/$slug'
     | '/wdrozenie-iso/$norma'
     | '/admin/'
+    | '/konto/'
     | '/ochrona-srodowiska/'
     | '/sklep/'
     | '/wdrozenie-iso/'
@@ -381,7 +450,6 @@ export interface FileRouteTypes {
     | '/kalkulator-kobize-samochody'
     | '/konsultacje-bhp'
     | '/kontakt'
-    | '/konto'
     | '/kontrola-i-audyt-bhp'
     | '/koszyk'
     | '/o-nas'
@@ -397,12 +465,19 @@ export interface FileRouteTypes {
     | '/wypadki-przy-pracy'
     | '/zamowienie'
     | '/admin/kategorie'
+    | '/admin/klienci'
     | '/admin/ustawienia'
     | '/admin/zamowienia'
+    | '/konto/ankieta'
+    | '/konto/dokumenty'
+    | '/konto/firma'
+    | '/konto/pracownicy'
+    | '/konto/zamowienia'
     | '/ochrona-srodowiska/$slug'
     | '/sklep/$slug'
     | '/wdrozenie-iso/$norma'
     | '/admin'
+    | '/konto'
     | '/ochrona-srodowiska'
     | '/sklep'
     | '/wdrozenie-iso'
@@ -434,12 +509,19 @@ export interface FileRouteTypes {
     | '/wypadki-przy-pracy'
     | '/zamowienie'
     | '/admin/kategorie'
+    | '/admin/klienci'
     | '/admin/ustawienia'
     | '/admin/zamowienia'
+    | '/konto/ankieta'
+    | '/konto/dokumenty'
+    | '/konto/firma'
+    | '/konto/pracownicy'
+    | '/konto/zamowienia'
     | '/ochrona-srodowiska/$slug'
     | '/sklep/$slug'
     | '/wdrozenie-iso/$norma'
     | '/admin/'
+    | '/konto/'
     | '/ochrona-srodowiska/'
     | '/sklep/'
     | '/wdrozenie-iso/'
@@ -456,7 +538,7 @@ export interface RootRouteChildren {
   KalkulatorKobizeSamochodyRoute: typeof KalkulatorKobizeSamochodyRoute
   KonsultacjeBhpRoute: typeof KonsultacjeBhpRoute
   KontaktRoute: typeof KontaktRoute
-  KontoRoute: typeof KontoRoute
+  KontoRoute: typeof KontoRouteWithChildren
   KontrolaIAudytBhpRoute: typeof KontrolaIAudytBhpRoute
   KoszykRoute: typeof KoszykRoute
   ONasRoute: typeof ONasRoute
@@ -663,6 +745,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminKategorieRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/klienci': {
+      id: '/admin/klienci'
+      path: '/klienci'
+      fullPath: '/admin/klienci'
+      preLoaderRoute: typeof AdminKlienciRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/ustawienia': {
       id: '/admin/ustawienia'
       path: '/ustawienia'
@@ -676,6 +765,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/zamowienia'
       preLoaderRoute: typeof AdminZamowieniaRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/konto/': {
+      id: '/konto/'
+      path: '/'
+      fullPath: '/konto/'
+      preLoaderRoute: typeof KontoIndexRouteImport
+      parentRoute: typeof KontoRoute
+    }
+    '/konto/ankieta': {
+      id: '/konto/ankieta'
+      path: '/ankieta'
+      fullPath: '/konto/ankieta'
+      preLoaderRoute: typeof KontoAnkietaRouteImport
+      parentRoute: typeof KontoRoute
+    }
+    '/konto/dokumenty': {
+      id: '/konto/dokumenty'
+      path: '/dokumenty'
+      fullPath: '/konto/dokumenty'
+      preLoaderRoute: typeof KontoDokumentyRouteImport
+      parentRoute: typeof KontoRoute
+    }
+    '/konto/firma': {
+      id: '/konto/firma'
+      path: '/firma'
+      fullPath: '/konto/firma'
+      preLoaderRoute: typeof KontoFirmaRouteImport
+      parentRoute: typeof KontoRoute
+    }
+    '/konto/pracownicy': {
+      id: '/konto/pracownicy'
+      path: '/pracownicy'
+      fullPath: '/konto/pracownicy'
+      preLoaderRoute: typeof KontoPracownicyRouteImport
+      parentRoute: typeof KontoRoute
+    }
+    '/konto/zamowienia': {
+      id: '/konto/zamowienia'
+      path: '/zamowienia'
+      fullPath: '/konto/zamowienia'
+      preLoaderRoute: typeof KontoZamowieniaRouteImport
+      parentRoute: typeof KontoRoute
     }
     '/ochrona-srodowiska/': {
       id: '/ochrona-srodowiska/'
@@ -731,6 +862,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminKategorieRoute: typeof AdminKategorieRoute
+  AdminKlienciRoute: typeof AdminKlienciRoute
   AdminUstawieniaRoute: typeof AdminUstawieniaRoute
   AdminZamowieniaRoute: typeof AdminZamowieniaRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -739,6 +871,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminKategorieRoute: AdminKategorieRoute,
+  AdminKlienciRoute: AdminKlienciRoute,
   AdminUstawieniaRoute: AdminUstawieniaRoute,
   AdminZamowieniaRoute: AdminZamowieniaRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -746,6 +879,26 @@ const AdminRouteChildren: AdminRouteChildren = {
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface KontoRouteChildren {
+  KontoAnkietaRoute: typeof KontoAnkietaRoute
+  KontoDokumentyRoute: typeof KontoDokumentyRoute
+  KontoFirmaRoute: typeof KontoFirmaRoute
+  KontoPracownicyRoute: typeof KontoPracownicyRoute
+  KontoZamowieniaRoute: typeof KontoZamowieniaRoute
+  KontoIndexRoute: typeof KontoIndexRoute
+}
+
+const KontoRouteChildren: KontoRouteChildren = {
+  KontoAnkietaRoute: KontoAnkietaRoute,
+  KontoDokumentyRoute: KontoDokumentyRoute,
+  KontoFirmaRoute: KontoFirmaRoute,
+  KontoPracownicyRoute: KontoPracownicyRoute,
+  KontoZamowieniaRoute: KontoZamowieniaRoute,
+  KontoIndexRoute: KontoIndexRoute,
+}
+
+const KontoRouteWithChildren = KontoRoute._addFileChildren(KontoRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -757,7 +910,7 @@ const rootRouteChildren: RootRouteChildren = {
   KalkulatorKobizeSamochodyRoute: KalkulatorKobizeSamochodyRoute,
   KonsultacjeBhpRoute: KonsultacjeBhpRoute,
   KontaktRoute: KontaktRoute,
-  KontoRoute: KontoRoute,
+  KontoRoute: KontoRouteWithChildren,
   KontrolaIAudytBhpRoute: KontrolaIAudytBhpRoute,
   KoszykRoute: KoszykRoute,
   ONasRoute: ONasRoute,

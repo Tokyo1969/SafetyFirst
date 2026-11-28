@@ -1,0 +1,455 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { site } from '../config/site'
+import { kontoClient } from '../lib/konto'
+import { dataPl, useKonto } from '../lib/konto-ctx'
+import {
+  CATEGORIES,
+  KINDS,
+  addMonthsIso,
+  categoryLabel,
+  employeesCsv,
+  formatDate,
+  kindLabel,
+  nextDue,
+  parseEmployeesCsv,
+  ruleMonths,
+  statusOf,
+  templateCsv,
+  todayIso,
+  trainingsCsv,
+  type CategoryId,
+  type Employee,
+  type ImportRow,
+  type KindId,
+  type Rule,
+  type Training,
+} from '../lib/pracownicy'
+
+// Zakladka "Pracownicy" (etap 2): rejestr pracownikow i szkolen z przypomnieniami e-mail do opiekuna firmy.
+// Dane osobowe pracownikow klienta wymagaja umowy powierzenia: zakladka jest wylaczona flaga site.panel.pracownicy,
+// a po wlaczeniu odblokowuje ja akceptacja umowy w panelu (company_dpa_acceptances, wersjonowana, RLS blokuje zapis bez niej).
+export const Route = createFileRoute('/konto/pracownicy')({ component: Pracownicy })
+
+const DPA_VERSION = 'projekt-2026-11-28'
+
+type Dpa = { id: string; accepted_by_name: string; version: string; accepted_at: string }
+
+function download(name: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function Pracownicy() {
+  if (!site.panel.pracownicy) {
+    return (
+      <section className="panel p-6 sm:p-8">
+        <h2 className="text-2xl">Pracownicy</h2>
+        <p className="mt-3">Ta zakładka będzie dostępna wkrótce.</p>
+      </section>
+    )
+  }
+  return <Rejestr />
+}
+
+function Rejestr() {
+  const { company, session } = useKonto()
+  const [dpa, setDpa] = useState<Dpa | null | undefined>(undefined)
+
+  const wczytajDpa = useCallback(async () => {
+    const { data } = await kontoClient()
+      .from('company_dpa_acceptances')
+      .select('id,accepted_by_name,version,accepted_at')
+      .order('accepted_at', { ascending: false })
+      .limit(1)
+    setDpa(((data ?? [])[0] as Dpa | undefined) ?? null)
+  }, [])
+
+  useEffect(() => {
+    wczytajDpa()
+  }, [wczytajDpa])
+
+  if (!company || dpa === undefined) return <p>Wczytuję…</p>
+  if (!dpa) return <BramkaUmowy companyId={company.id} userId={session.user.id} onDone={wczytajDpa} />
+  return <Lista companyId={company.id} dpa={dpa} />
+}
+
+function BramkaUmowy({ companyId, userId, onDone }: { companyId: string; userId: string; onDone: () => Promise<void> }) {
+  const [name, setName] = useState('')
+  const [ok, setOk] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function akceptuj(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    if (name.trim().length < 3) return setError('Podaj imię i nazwisko osoby akceptującej.')
+    if (!ok) return setError('Zaznacz akceptację umowy powierzenia.')
+    const { error } = await kontoClient()
+      .from('company_dpa_acceptances')
+      .insert({ company_id: companyId, accepted_by: userId, accepted_by_name: name.trim(), version: DPA_VERSION })
+    if (error) return setError('Nie udało się zapisać akceptacji. Spróbuj ponownie.')
+    await onDone()
+  }
+
+  return (
+    <form className="panel grid gap-4 p-6 sm:p-8" onSubmit={akceptuj} aria-labelledby="dpa-h">
+      <h2 id="dpa-h" className="text-2xl">Umowa powierzenia przetwarzania danych</h2>
+      <p>
+        Rejestr pracowników zawiera dane osobowe Twoich pracowników. Zanim go uruchomisz, potrzebujemy Twojej akceptacji umowy powierzenia
+        przetwarzania danych osobowych: Ty jesteś administratorem tych danych, a my przetwarzamy je wyłącznie na Twoje polecenie, żeby
+        prowadzić rejestr i wysyłać przypomnienia o terminach.
+      </p>
+      <p className="text-sm text-tusz-2">
+        Zbieramy tylko to, co potrzebne: imię, nazwisko, stanowisko, daty zatrudnienia i szkoleń. Data urodzenia i e-mail są opcjonalne.
+        Nie przechowujemy numerów PESEL.
+      </p>
+      <div>
+        <label htmlFor="dpa-name" className="block text-sm font-semibold">Imię i nazwisko osoby akceptującej</label>
+        <input id="dpa-name" className="pole mt-1 w-full max-w-md" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      </div>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1" checked={ok} onChange={(e) => setOk(e.target.checked)} />
+        <span>Akceptuję umowę powierzenia przetwarzania danych osobowych w imieniu firmy i oświadczam, że mam prawo ją zawrzeć.</span>
+      </label>
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" className="btn btn-zielony">Akceptuję i uruchamiam rejestr</button>
+        {error && <p role="alert" className="font-semibold text-blad">{error}</p>}
+      </div>
+    </form>
+  )
+}
+
+type EmpForm = {
+  id?: string
+  first_name: string
+  last_name: string
+  position: string
+  training_category: CategoryId
+  email: string
+  birth_date: string
+  hired_on: string
+  ended_on: string
+}
+const EMPTY_EMP: EmpForm = {
+  first_name: '',
+  last_name: '',
+  position: '',
+  training_category: 'administracyjno_biurowi',
+  email: '',
+  birth_date: '',
+  hired_on: '',
+  ended_on: '',
+}
+
+function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
+  const [emps, setEmps] = useState<Employee[] | null>(null)
+  const [trainings, setTrainings] = useState<Training[]>([])
+  const [rules, setRules] = useState<Rule[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
+  const [archive, setArchive] = useState(false)
+  const [search, setSearch] = useState('')
+  const [form, setForm] = useState<EmpForm | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const [preview, setPreview] = useState<{ rows: ImportRow[]; errors: string[] } | null>(null)
+
+  const wczytaj = useCallback(async () => {
+    const s = kontoClient()
+    const [e, t, r] = await Promise.all([
+      s.from('employees').select('*').order('last_name'),
+      s.from('employee_trainings').select('*').order('completed_on', { ascending: false }),
+      s.from('training_rules').select('kind,category,months,confirmed'),
+    ])
+    if (e.error || t.error) return setError('Nie udało się wczytać rejestru. Odśwież stronę.')
+    setEmps(e.data as Employee[])
+    setTrainings(t.data as Training[])
+    setRules((r.data ?? []) as Rule[])
+  }, [])
+
+  useEffect(() => {
+    wczytaj()
+  }, [wczytaj])
+
+  const widoczni = useMemo(() => {
+    const today = todayIso()
+    const term = search.trim().toLowerCase()
+    return (emps ?? []).filter((e) => {
+      const ended = Boolean(e.ended_on && e.ended_on <= today)
+      if (ended !== archive) return false
+      return !term || `${e.first_name} ${e.last_name} ${e.position ?? ''}`.toLowerCase().includes(term)
+    })
+  }, [emps, archive, search])
+
+  async function zapiszPracownika(e: FormEvent) {
+    e.preventDefault()
+    if (!form) return
+    setError(null)
+    if (!form.first_name.trim() || !form.last_name.trim()) return setError('Imię i nazwisko są wymagane.')
+    if (form.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return setError('Niepoprawny adres e-mail.')
+    const n = (v: string) => v.trim() || null
+    const row = {
+      first_name: form.first_name.trim(),
+      last_name: form.last_name.trim(),
+      position: n(form.position),
+      training_category: form.training_category,
+      email: n(form.email),
+      birth_date: n(form.birth_date),
+      hired_on: n(form.hired_on),
+      ended_on: n(form.ended_on),
+    }
+    const q = kontoClient().from('employees')
+    const { error } = form.id ? await q.update(row).eq('id', form.id) : await q.insert({ ...row, company_id: companyId })
+    if (error) return setError('Nie udało się zapisać pracownika.')
+    setForm(null)
+    setInfo('Zapisano.')
+    await wczytaj()
+  }
+
+  async function usun(e: Employee) {
+    if (!window.confirm(`Usunąć ${e.first_name} ${e.last_name} wraz ze szkoleniami? Tej operacji nie można cofnąć. Zamiast usuwać możesz wpisać datę zakończenia pracy (archiwum).`)) return
+    const { error } = await kontoClient().from('employees').delete().eq('id', e.id)
+    if (error) return setError('Nie udało się usunąć pracownika.')
+    await wczytaj()
+  }
+
+  async function wczytajPlik(ev: ChangeEvent<HTMLInputElement>) {
+    const file = ev.target.files?.[0]
+    ev.target.value = ''
+    if (!file) return
+    setInfo(null)
+    setPreview(parseEmployeesCsv(await file.text()))
+  }
+
+  async function importuj() {
+    if (!preview?.rows.length) return
+    const { error } = await kontoClient()
+      .from('employees')
+      .insert(preview.rows.map((r) => ({ ...r, company_id: companyId })))
+    if (error) return setError('Import nie powiódł się. Nic nie zostało dodane.')
+    setInfo(`Zaimportowano pracowników: ${preview.rows.length}.`)
+    setPreview(null)
+    await wczytaj()
+  }
+
+  if (!emps) return <p>{error ?? 'Wczytuję…'}</p>
+
+  return (
+    <div className="grid gap-6">
+      <section className="panel p-6 sm:p-8" aria-labelledby="prac-h">
+        <h2 id="prac-h" className="text-2xl">Pracownicy i szkolenia</h2>
+        <p className="mt-2 text-sm text-tusz-2">
+          Na e-mail właściciela konta wyślemy przypomnienia o kończących się terminach: 30, 14, 7 i 3 dni przed. Umowa powierzenia
+          zaakceptowana: {dataPl(dpa.accepted_at)} ({dpa.accepted_by_name}).
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" className="btn btn-zielony" onClick={() => (setForm({ ...EMPTY_EMP }), setInfo(null))}>Dodaj pracownika</button>
+          <label className="btn btn-obrys cursor-pointer">
+            Import CSV
+            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={wczytajPlik} />
+          </label>
+          <button type="button" className="link text-sm" onClick={() => download('pracownicy-szablon.csv', templateCsv())}>Pobierz szablon CSV</button>
+          <button type="button" className="link text-sm" onClick={() => download('pracownicy.csv', employeesCsv(emps))}>Eksport pracowników</button>
+          <button type="button" className="link text-sm" onClick={() => download('szkolenia.csv', trainingsCsv(emps, trainings))}>Eksport szkoleń</button>
+        </div>
+        {info && <p role="status" className="mt-3 font-semibold text-znak">{info}</p>}
+        {error && <p role="alert" className="mt-3 font-semibold text-blad">{error}</p>}
+      </section>
+
+      {preview && (
+        <section className="panel p-6 sm:p-8" aria-labelledby="imp-h">
+          <h3 id="imp-h" className="text-xl">Podgląd importu</h3>
+          <p className="mt-2">Poprawnych wierszy: <strong>{preview.rows.length}</strong>, z błędami: <strong>{preview.errors.length}</strong>.</p>
+          {preview.errors.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-sm text-blad">
+              {preview.errors.slice(0, 15).map((m) => <li key={m}>{m}</li>)}
+              {preview.errors.length > 15 && <li>…i kolejne ({preview.errors.length - 15}).</li>}
+            </ul>
+          )}
+          <p className="mt-2 text-sm text-tusz-2">Wiersze z błędami zostaną pominięte. Szkolenia dodasz przy pracownikach.</p>
+          <div className="mt-4 flex gap-3">
+            <button type="button" className="btn btn-zielony" disabled={!preview.rows.length} onClick={importuj}>Importuj {preview.rows.length}</button>
+            <button type="button" className="btn btn-obrys" onClick={() => setPreview(null)}>Anuluj</button>
+          </div>
+        </section>
+      )}
+
+      {form && (
+        <form className="panel grid gap-4 p-6 sm:p-8 md:grid-cols-2" onSubmit={zapiszPracownika} aria-labelledby="form-h">
+          <h3 id="form-h" className="text-xl md:col-span-2">{form.id ? 'Edycja pracownika' : 'Nowy pracownik'}</h3>
+          {(
+            [
+              ['first_name', 'Imię', 'text'],
+              ['last_name', 'Nazwisko', 'text'],
+              ['position', 'Stanowisko', 'text'],
+              ['email', 'E-mail (opcjonalnie, do szkoleń online)', 'email'],
+              ['hired_on', 'Data rozpoczęcia pracy', 'date'],
+              ['ended_on', 'Data zakończenia pracy (przenosi do archiwum)', 'date'],
+              ['birth_date', 'Data urodzenia (opcjonalnie)', 'date'],
+            ] as const
+          ).map(([key, label, type]) => (
+            <div key={key}>
+              <label htmlFor={`e-${key}`} className="block text-sm font-semibold">{label}</label>
+              <input id={`e-${key}`} type={type} className="pole mt-1 w-full" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+            </div>
+          ))}
+          <div>
+            <label htmlFor="e-cat" className="block text-sm font-semibold">Grupa szkoleniowa</label>
+            <select id="e-cat" className="pole mt-1 w-full" value={form.training_category} onChange={(e) => setForm({ ...form, training_category: e.target.value as CategoryId })}>
+              {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </div>
+          <div className="flex gap-3 md:col-span-2">
+            <button type="submit" className="btn btn-zielony">Zapisz</button>
+            <button type="button" className="btn btn-obrys" onClick={() => setForm(null)}>Anuluj</button>
+          </div>
+        </form>
+      )}
+
+      <section className="panel p-6 sm:p-8" aria-labelledby="lista-h">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 id="lista-h" className="text-xl">{archive ? 'Archiwum' : 'Aktualni pracownicy'} ({widoczni.length})</h3>
+          <div className="flex flex-wrap items-center gap-3">
+            <input className="pole" placeholder="Szukaj" aria-label="Szukaj pracownika" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <button type="button" className="link text-sm" onClick={() => setArchive(!archive)}>{archive ? 'Pokaż aktualnych' : 'Pokaż archiwum'}</button>
+          </div>
+        </div>
+        {widoczni.length === 0 ? (
+          <p className="mt-4 text-tusz-2">{archive ? 'Archiwum jest puste.' : 'Brak pracowników. Dodaj pierwszego albo zaimportuj plik CSV.'}</p>
+        ) : (
+          <ul className="mt-4 grid gap-3">
+            {widoczni.map((e) => {
+              const mine = trainings.filter((t) => t.employee_id === e.id)
+              const due = nextDue(mine)
+              const st = statusOf(due?.valid_until ?? null)
+              return (
+                <li key={e.id} className="rounded-xl border border-linia p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">{e.last_name} {e.first_name}</p>
+                      <p className="text-sm text-tusz-2">{[e.position, categoryLabel(e.training_category)].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <p className={`text-sm font-semibold ${st === 'expired' ? 'text-blad' : st === 'soon' ? 'text-tusz' : 'text-znak'}`}>
+                      {due ? `${kindLabel(due.kind)}: ${st === 'expired' ? 'po terminie' : 'ważne do'} ${formatDate(due.valid_until)}` : 'Brak terminów'}
+                    </p>
+                    <div className="flex gap-3 text-sm">
+                      <button type="button" className="link" onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Zwiń szkolenia' : `Szkolenia (${mine.length})`}</button>
+                      <button type="button" className="link" onClick={() => (setForm({
+                        id: e.id, first_name: e.first_name, last_name: e.last_name, position: e.position ?? '', training_category: e.training_category,
+                        email: e.email ?? '', birth_date: e.birth_date ?? '', hired_on: e.hired_on ?? '', ended_on: e.ended_on ?? '',
+                      }), setInfo(null))}>Edytuj</button>
+                      <button type="button" className="link text-blad" onClick={() => usun(e)}>Usuń</button>
+                    </div>
+                  </div>
+                  {open === e.id && <Szkolenia emp={e} companyId={companyId} list={mine} rules={rules} onChange={wczytaj} />}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function Szkolenia({ emp, companyId, list, rules, onChange }: { emp: Employee; companyId: string; list: Training[]; rules: Rule[]; onChange: () => Promise<void> }) {
+  const [kind, setKind] = useState<KindId>('okresowe')
+  const [label, setLabel] = useState('')
+  const [done, setDone] = useState(todayIso())
+  const [valid, setValid] = useState('')
+  const [touched, setTouched] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const months = ruleMonths(rules, kind, emp.training_category)
+  const proposed = months && done ? addMonthsIso(done, months) : ''
+  const validValue = touched ? valid : proposed
+  const confirmed = rules.find((r) => r.kind === kind && (r.category === emp.training_category || r.category === '*'))?.confirmed
+
+  async function dodaj(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    if (!done) return setError('Podaj datę szkolenia.')
+    if (kind === 'specjalistyczne' && !label.trim()) return setError('Podaj nazwę szkolenia specjalistycznego.')
+    const { error } = await kontoClient().from('employee_trainings').insert({
+      company_id: companyId,
+      employee_id: emp.id,
+      kind,
+      label: label.trim() || null,
+      completed_on: done,
+      valid_until: validValue || null,
+    })
+    if (error) return setError('Nie udało się zapisać szkolenia.')
+    setLabel('')
+    setTouched(false)
+    setValid('')
+    await onChange()
+  }
+
+  async function usun(id: string) {
+    const { error } = await kontoClient().from('employee_trainings').delete().eq('id', id)
+    if (error) return setError('Nie udało się usunąć wpisu.')
+    await onChange()
+  }
+
+  return (
+    <div className="mt-4 border-t border-linia pt-4">
+      {list.length > 0 && (
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="text-tusz-2">
+              <th className="py-1 pr-3 font-semibold">Rodzaj</th>
+              <th className="py-1 pr-3 font-semibold">Data</th>
+              <th className="py-1 pr-3 font-semibold">Ważne do</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((t) => {
+              const st = statusOf(t.valid_until)
+              return (
+                <tr key={t.id} className="border-t border-linia">
+                  <td className="py-1 pr-3">{kindLabel(t.kind)}{t.label ? `: ${t.label}` : ''}</td>
+                  <td className="py-1 pr-3">{formatDate(t.completed_on)}</td>
+                  <td className={`py-1 pr-3 ${st === 'expired' ? 'font-semibold text-blad' : ''}`}>{t.valid_until ? formatDate(t.valid_until) : 'bez terminu'}</td>
+                  <td className="py-1 text-right"><button type="button" className="link text-blad" onClick={() => usun(t.id)}>Usuń</button></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+      <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={dodaj}>
+        <div>
+          <label htmlFor={`k-${emp.id}`} className="block text-sm font-semibold">Rodzaj</label>
+          <select id={`k-${emp.id}`} className="pole mt-1 w-full" value={kind} onChange={(e) => (setKind(e.target.value as KindId), setTouched(false))}>
+            {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`d-${emp.id}`} className="block text-sm font-semibold">Data szkolenia</label>
+          <input id={`d-${emp.id}`} type="date" className="pole mt-1 w-full" value={done} onChange={(e) => setDone(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor={`v-${emp.id}`} className="block text-sm font-semibold">Ważne do</label>
+          <input id={`v-${emp.id}`} type="date" className="pole mt-1 w-full" value={validValue} onChange={(e) => (setValid(e.target.value), setTouched(true))} />
+        </div>
+        {(kind === 'specjalistyczne') && (
+          <div>
+            <label htmlFor={`l-${emp.id}`} className="block text-sm font-semibold">Nazwa</label>
+            <input id={`l-${emp.id}`} className="pole mt-1 w-full" value={label} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+        )}
+        <div className="flex items-end"><button type="submit" className="btn btn-obrys">Dodaj wpis</button></div>
+      </form>
+      {months && !touched && (
+        <p className="mt-2 text-xs text-tusz-2">
+          Termin policzony automatycznie ({months} mies.){confirmed === false ? ', wartość orientacyjna: sprawdź ją przed poleganiem na przypomnieniach' : ''}. Możesz go zmienić.
+        </p>
+      )}
+      {error && <p role="alert" className="mt-2 font-semibold text-blad">{error}</p>}
+    </div>
+  )
+}

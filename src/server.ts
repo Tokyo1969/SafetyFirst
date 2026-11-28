@@ -3,6 +3,7 @@ import { handleMarkdownRequest } from './server/markdown'
 import { API_CATALOG_LINK, API_CATALOG_PATH, apiCatalogResponse } from './server/api-catalog'
 import { STRIPE_WEBHOOK_PATH, handleStripeWebhook } from './server/stripe-webhook'
 import { DOWNLOAD_PATH, handleDownload } from './server/download'
+import { REMINDERS_PATH, handleReminders } from './server/reminders'
 
 export default createServerEntry({
   fetch: async (request, options) => {
@@ -10,6 +11,7 @@ export default createServerEntry({
     if (path === API_CATALOG_PATH) return apiCatalogResponse(request)
     if (path === STRIPE_WEBHOOK_PATH) return handleStripeWebhook(request)
     if (path === DOWNLOAD_PATH) return handleDownload(request)
+    if (path === REMINDERS_PATH) return handleReminders(request)
     const response = await handleMarkdownRequest(request, (htmlRequest) => serverEntry.fetch(htmlRequest, options))
     if (path !== '/' || (request.method !== 'GET' && request.method !== 'HEAD')) return response
 

@@ -50,6 +50,7 @@ function AdminLayout() {
             <nav aria-label="Panel" className="flex flex-wrap items-center gap-4 text-sm">
               <Link to="/admin" className="link" activeOptions={{ exact: true }}>Produkty</Link>
               <Link to="/admin/zamowienia" className="link">Zamówienia</Link>
+              <Link to="/admin/klienci" className="link">Klienci</Link>
               <Link to="/admin/kategorie" className="link">Kategorie</Link>
               <Link to="/admin/ustawienia" className="link">Ustawienia</Link>
               <span className="text-tusz-2">{stan.email}</span>

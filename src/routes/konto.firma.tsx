@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Haslo } from '../components/konto/Haslo'
+import { Osoby } from '../components/konto/Osoby'
 import { Uzytkownicy } from '../components/konto/Uzytkownicy'
 import { kontoClient } from '../lib/konto'
 import { useKonto } from '../lib/konto-ctx'
@@ -90,6 +91,8 @@ function Firma() {
           <p className="mt-2 text-sm text-tusz-2">Dane firmy zmienia właściciel konta.</p>
         </section>
       )}
+
+      {owner && <Osoby />}
 
       {owner && <Uzytkownicy />}
 

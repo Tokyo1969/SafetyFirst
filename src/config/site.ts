@@ -76,7 +76,7 @@ export const site = {
   // Tryb test wystawia proforma, live faktury VAT (src/server/fakturownia.ts). Sekret FAKTUROWNIA_API_TOKEN w Workerze.
   // Panel klienta: zakladka Pracownicy (dane osobowe pracownikow klienta) wlaczana po akceptacji umowy powierzenia.
   panel: { pracownicy: false },
-  payments: { enabled: false, mode: 'test' as 'test' | 'live', fakturowniaDomain: 'safetyfirst' as string },
+  payments: { enabled: true, mode: 'test' as 'test' | 'live', fakturowniaDomain: 'safetyfirst' as string },
   region: 'województwo opolskie',
   // Dane lokalne do schematu LocalBusiness (src/lib/seo.ts, organizationLd). Pole puste = pomijane w schemacie.
   // Nazwa, adres i telefon (NAP) maja byc IDENTYCZNE jak w Profilu Firmy w Google (zob. tez company i phone).

@@ -12,6 +12,12 @@ import { notifySurveyCompleted } from '../server/survey'
 export const Route = createFileRoute('/konto/ankieta')({ component: Ankieta })
 
 function Ankieta() {
+  const { role: rola } = useKonto()
+  if (rola !== 'owner') return <section className="panel p-6 sm:p-8"><h2 className="text-2xl">Ankieta firmy</h2><p className="mt-3">Ankietę wypełnia właściciel konta.</p></section>
+  return <AnkietaForm />
+}
+
+function AnkietaForm() {
   const { company, survey, reload, session } = useKonto()
   const navigate = useNavigate()
   const [a, setA] = useState<SurveyAnswers>(survey ? { ...survey } : EMPTY_SURVEY)

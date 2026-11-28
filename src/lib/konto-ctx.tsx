@@ -15,8 +15,12 @@ export type Company = {
 
 export type SurveyRow = SurveyAnswers & { completed_at: string | null }
 
+export type MemberRole = 'owner' | 'manager' | 'viewer'
+
 export type KontoState = {
   session: Session
+  role: MemberRole
+  departments: string[] | null
   company: Company | null
   survey: SurveyRow | null
   reload: () => Promise<void>

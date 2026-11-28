@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Haslo } from '../components/konto/Haslo'
+import { Uzytkownicy } from '../components/konto/Uzytkownicy'
 import { kontoClient } from '../lib/konto'
 import { useKonto } from '../lib/konto-ctx'
 
@@ -11,7 +12,7 @@ export const Route = createFileRoute('/konto/firma')({ component: Firma })
 type Form = { name: string; nip: string; address_street: string; address_postcode: string; address_city: string; phone: string }
 
 function Firma() {
-  const { company, reload, session } = useKonto()
+  const { company, reload, session, role } = useKonto()
   const [form, setForm] = useState<Form | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,8 +62,10 @@ function Firma() {
     </div>
   )
 
+  const owner = role === 'owner'
   return (
     <div className="grid gap-10">
+      {owner ? (
       <form className="panel grid gap-4 p-6 sm:p-8 md:grid-cols-2" onSubmit={zapisz} aria-labelledby="dane-h">
         <h2 id="dane-h" className="text-2xl md:col-span-2">Dane firmy</h2>
         <p className="text-sm text-tusz-2 md:col-span-2">
@@ -80,6 +83,15 @@ function Firma() {
           {error && <p role="alert" className="font-semibold text-blad">{error}</p>}
         </div>
       </form>
+      ) : (
+        <section className="panel p-6 sm:p-8">
+          <h2 className="text-2xl">Dane firmy</h2>
+          <p className="mt-2">{company.name ?? '-'}{company.nip ? `, NIP ${company.nip}` : ''}</p>
+          <p className="mt-2 text-sm text-tusz-2">Dane firmy zmienia właściciel konta.</p>
+        </section>
+      )}
+
+      {owner && <Uzytkownicy />}
 
       <section className="panel p-6 sm:p-8" aria-labelledby="konto-h">
         <h2 id="konto-h" className="text-2xl">Konto</h2>

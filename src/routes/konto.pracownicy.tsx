@@ -57,7 +57,7 @@ function Pracownicy() {
 }
 
 function Rejestr() {
-  const { company, session } = useKonto()
+  const { company, session, role } = useKonto()
   const [dpa, setDpa] = useState<Dpa | null | undefined>(undefined)
 
   const wczytajDpa = useCallback(async () => {
@@ -74,6 +74,13 @@ function Rejestr() {
   }, [wczytajDpa])
 
   if (!company || dpa === undefined) return <p>Wczytuję…</p>
+  if (!dpa && role !== 'owner')
+    return (
+      <section className="panel p-6 sm:p-8">
+        <h2 className="text-2xl">Pracownicy</h2>
+        <p className="mt-3">Rejestr pracowników uruchamia właściciel konta, akceptując umowę powierzenia danych. Wróć tu po jej akceptacji.</p>
+      </section>
+    )
   if (!dpa) return <BramkaUmowy companyId={company.id} userId={session.user.id} onDone={wczytajDpa} />
   return <Lista companyId={company.id} dpa={dpa} />
 }
@@ -128,6 +135,7 @@ type EmpForm = {
   first_name: string
   last_name: string
   position: string
+  department: string
   training_category: CategoryId
   email: string
   birth_date: string
@@ -138,6 +146,7 @@ const EMPTY_EMP: EmpForm = {
   first_name: '',
   last_name: '',
   position: '',
+  department: '',
   training_category: 'administracyjno_biurowi',
   email: '',
   birth_date: '',
@@ -146,6 +155,8 @@ const EMPTY_EMP: EmpForm = {
 }
 
 function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
+  const { role, departments: myDepartments } = useKonto()
+  const canWrite = role === 'owner' || role === 'manager'
   const [emps, setEmps] = useState<Employee[] | null>(null)
   const [trainings, setTrainings] = useState<Training[]>([])
   const [rules, setRules] = useState<Rule[]>([])
@@ -191,7 +202,9 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
     if (!form.first_name.trim() || !form.last_name.trim()) return setError('Imię i nazwisko są wymagane.')
     if (form.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return setError('Niepoprawny adres e-mail.')
     const n = (v: string) => v.trim() || null
+    if (role === 'manager' && myDepartments?.length && !myDepartments.includes(form.department.trim())) return setError(`Wybierz dział z listy swoich działów: ${myDepartments.join(', ')}.`)
     const row = {
+      department: n(form.department),
       first_name: form.first_name.trim(),
       last_name: form.last_name.trim(),
       position: n(form.position),
@@ -246,12 +259,16 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
           zaakceptowana: {dataPl(dpa.accepted_at)} ({dpa.accepted_by_name}).
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-zielony" onClick={() => (setForm({ ...EMPTY_EMP }), setInfo(null))}>Dodaj pracownika</button>
-          <label className="btn btn-obrys cursor-pointer">
-            Import CSV
-            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={wczytajPlik} />
-          </label>
-          <button type="button" className="link text-sm" onClick={() => download('pracownicy-szablon.csv', templateCsv())}>Pobierz szablon CSV</button>
+          {canWrite && (
+            <>
+              <button type="button" className="btn btn-zielony" onClick={() => (setForm({ ...EMPTY_EMP, department: myDepartments?.length === 1 ? myDepartments[0] : '' }), setInfo(null))}>Dodaj pracownika</button>
+              <label className="btn btn-obrys cursor-pointer">
+                Import CSV
+                <input type="file" accept=".csv,text/csv" className="sr-only" onChange={wczytajPlik} />
+              </label>
+              <button type="button" className="link text-sm" onClick={() => download('pracownicy-szablon.csv', templateCsv())}>Pobierz szablon CSV</button>
+            </>
+          )}
           <button type="button" className="link text-sm" onClick={() => download('pracownicy.csv', employeesCsv(emps))}>Eksport pracowników</button>
           <button type="button" className="link text-sm" onClick={() => download('szkolenia.csv', trainingsCsv(emps, trainings))}>Eksport szkoleń</button>
         </div>
@@ -277,7 +294,9 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
         </section>
       )}
 
-      {form && (
+      <datalist id="dzialy-lista">{(myDepartments?.length ? myDepartments : [...new Set((emps ?? []).map((x) => x.department).filter(Boolean) as string[])]).map((d) => <option key={d} value={d} />)}</datalist>
+
+      {form && canWrite && (
         <form className="panel grid gap-4 p-6 sm:p-8 md:grid-cols-2" onSubmit={zapiszPracownika} aria-labelledby="form-h">
           <h3 id="form-h" className="text-xl md:col-span-2">{form.id ? 'Edycja pracownika' : 'Nowy pracownik'}</h3>
           {(
@@ -285,6 +304,7 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
               ['first_name', 'Imię', 'text'],
               ['last_name', 'Nazwisko', 'text'],
               ['position', 'Stanowisko', 'text'],
+              ['department', 'Dział', 'text'],
               ['email', 'E-mail (opcjonalnie, do szkoleń online)', 'email'],
               ['hired_on', 'Data rozpoczęcia pracy', 'date'],
               ['ended_on', 'Data zakończenia pracy (przenosi do archiwum)', 'date'],
@@ -293,7 +313,7 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
           ).map(([key, label, type]) => (
             <div key={key}>
               <label htmlFor={`e-${key}`} className="block text-sm font-semibold">{label}</label>
-              <input id={`e-${key}`} type={type} className="pole mt-1 w-full" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+              <input id={`e-${key}`} type={type} list={key === 'department' ? 'dzialy-lista' : undefined} className="pole mt-1 w-full" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
             </div>
           ))}
           <div>
@@ -330,21 +350,25 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold">{e.last_name} {e.first_name}</p>
-                      <p className="text-sm text-tusz-2">{[e.position, categoryLabel(e.training_category)].filter(Boolean).join(' · ')}</p>
+                      <p className="text-sm text-tusz-2">{[e.position, e.department, categoryLabel(e.training_category)].filter(Boolean).join(' · ')}</p>
                     </div>
                     <p className={`text-sm font-semibold ${st === 'expired' ? 'text-blad' : st === 'soon' ? 'text-tusz' : 'text-znak'}`}>
                       {due ? `${kindLabel(due.kind)}: ${st === 'expired' ? 'po terminie' : 'ważne do'} ${formatDate(due.valid_until)}` : 'Brak terminów'}
                     </p>
                     <div className="flex gap-3 text-sm">
                       <button type="button" className="link" onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Zwiń szkolenia' : `Szkolenia (${mine.length})`}</button>
-                      <button type="button" className="link" onClick={() => (setForm({
-                        id: e.id, first_name: e.first_name, last_name: e.last_name, position: e.position ?? '', training_category: e.training_category,
-                        email: e.email ?? '', birth_date: e.birth_date ?? '', hired_on: e.hired_on ?? '', ended_on: e.ended_on ?? '',
-                      }), setInfo(null))}>Edytuj</button>
-                      <button type="button" className="link text-blad" onClick={() => usun(e)}>Usuń</button>
+                      {canWrite && (
+                        <>
+                          <button type="button" className="link" onClick={() => (setForm({
+                            id: e.id, first_name: e.first_name, last_name: e.last_name, position: e.position ?? '', department: e.department ?? '', training_category: e.training_category,
+                            email: e.email ?? '', birth_date: e.birth_date ?? '', hired_on: e.hired_on ?? '', ended_on: e.ended_on ?? '',
+                          }), setInfo(null))}>Edytuj</button>
+                          <button type="button" className="link text-blad" onClick={() => usun(e)}>Usuń</button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  {open === e.id && <Szkolenia emp={e} companyId={companyId} list={mine} rules={rules} onChange={wczytaj} />}
+                  {open === e.id && <Szkolenia emp={e} canWrite={canWrite} companyId={companyId} list={mine} rules={rules} onChange={wczytaj} />}
                 </li>
               )
             })}
@@ -355,7 +379,7 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
   )
 }
 
-function Szkolenia({ emp, companyId, list, rules, onChange }: { emp: Employee; companyId: string; list: Training[]; rules: Rule[]; onChange: () => Promise<void> }) {
+function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: Employee; canWrite: boolean; companyId: string; list: Training[]; rules: Rule[]; onChange: () => Promise<void> }) {
   const [kind, setKind] = useState<KindId>('okresowe')
   const [label, setLabel] = useState('')
   const [done, setDone] = useState(todayIso())
@@ -414,14 +438,14 @@ function Szkolenia({ emp, companyId, list, rules, onChange }: { emp: Employee; c
                   <td className="py-1 pr-3">{kindLabel(t.kind)}{t.label ? `: ${t.label}` : ''}</td>
                   <td className="py-1 pr-3">{formatDate(t.completed_on)}</td>
                   <td className={`py-1 pr-3 ${st === 'expired' ? 'font-semibold text-blad' : ''}`}>{t.valid_until ? formatDate(t.valid_until) : 'bez terminu'}</td>
-                  <td className="py-1 text-right"><button type="button" className="link text-blad" onClick={() => usun(t.id)}>Usuń</button></td>
+                  <td className="py-1 text-right">{canWrite && <button type="button" className="link text-blad" onClick={() => usun(t.id)}>Usuń</button>}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       )}
-      <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={dodaj}>
+      {canWrite && <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={dodaj}>
         <div>
           <label htmlFor={`k-${emp.id}`} className="block text-sm font-semibold">Rodzaj</label>
           <select id={`k-${emp.id}`} className="pole mt-1 w-full" value={kind} onChange={(e) => (setKind(e.target.value as KindId), setTouched(false))}>
@@ -443,7 +467,7 @@ function Szkolenia({ emp, companyId, list, rules, onChange }: { emp: Employee; c
           </div>
         )}
         <div className="flex items-end"><button type="submit" className="btn btn-obrys">Dodaj wpis</button></div>
-      </form>
+      </form>}
       {months && !touched && (
         <p className="mt-2 text-xs text-tusz-2">
           Termin policzony automatycznie ({months} mies.){confirmed === false ? ', wartość orientacyjna: sprawdź ją przed poleganiem na przypomnieniach' : ''}. Możesz go zmienić.

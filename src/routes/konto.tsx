@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Logowanie } from '../components/konto/Logowanie'
 import { site } from '../config/site'
 import { kontoClient } from '../lib/konto'
-import { KontoContext, SURVEY_SKIP_KEY, type Company, type SurveyRow } from '../lib/konto-ctx'
+import { KontoContext, SURVEY_SKIP_KEY, type Company, type MemberRole, type SurveyRow } from '../lib/konto-ctx'
 import { EMPTY_SURVEY } from '../data/survey'
 import { pageHead } from '../lib/seo'
 
@@ -67,6 +67,8 @@ const ZAKLADKI = [
 function Panel({ session }: { session: Session }) {
   const [company, setCompany] = useState<Company | null>(null)
   const [survey, setSurvey] = useState<SurveyRow | null>(null)
+  const [role, setRole] = useState<MemberRole>('owner')
+  const [departments, setDepartments] = useState<string[] | null>(null)
   const [ready, setReady] = useState(false)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -81,14 +83,18 @@ function Panel({ session }: { session: Session }) {
       setReady(true)
       return
     }
-    const [c, s] = await Promise.all([
+    const [c, s, m] = await Promise.all([
       supabase.from('companies').select('id,name,nip,address_street,address_postcode,address_city,phone').eq('id', companyId).maybeSingle(),
       supabase
         .from('company_surveys')
         .select('industry_id,employee_band,positions,hazards,has_external_bhp,last_risk_assessment,locations,notes,marketing_consent,completed_at')
         .eq('company_id', companyId)
         .maybeSingle(),
+      supabase.from('company_members').select('role,departments').eq('company_id', companyId).eq('user_id', session.user.id).maybeSingle(),
     ])
+    const member = m.data as { role: MemberRole; departments: string[] | null } | null
+    setRole(member?.role ?? 'owner')
+    setDepartments(member?.departments ?? null)
     setCompany((c.data as Company | null) ?? null)
     const row = s.data as (Omit<SurveyRow, 'industry_id' | 'last_risk_assessment' | 'notes'> & {
       industry_id: string | null
@@ -115,7 +121,7 @@ function Panel({ session }: { session: Session }) {
 
   // Pierwsze wejscie na strone glowna panelu bez ankiety: pokazujemy ankiete (mozna ja pominac).
   useEffect(() => {
-    if (!ready || pathname !== '/konto') return
+    if (!ready || role !== 'owner' || pathname !== '/konto') return
     if (survey?.completed_at) return
     let skipped = false
     try {
@@ -124,12 +130,12 @@ function Panel({ session }: { session: Session }) {
       skipped = false
     }
     if (!skipped) navigate({ to: '/konto/ankieta', replace: true })
-  }, [ready, pathname, survey, navigate])
+  }, [ready, role, pathname, survey, navigate])
 
   const ankietaGotowa = Boolean(survey?.completed_at)
 
   return (
-    <KontoContext.Provider value={{ session, company, survey, reload }}>
+    <KontoContext.Provider value={{ session, role, departments, company, survey, reload }}>
       <div className="mt-6 grid gap-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-tusz-2">
@@ -153,7 +159,7 @@ function Panel({ session }: { session: Session }) {
           ))}
         </nav>
 
-        {ready && !ankietaGotowa && pathname !== '/konto/ankieta' && (
+        {ready && role === 'owner' && !ankietaGotowa && pathname !== '/konto/ankieta' && (
           <aside className="panel flex flex-wrap items-center justify-between gap-4 border-l-4 border-tasma p-5 sm:p-6" aria-label="Ankieta firmy">
             <p className="max-w-2xl text-sm">
               <strong>Uzupełnij ankietę firmy (około 3 minut).</strong> Dzięki niej dopasujemy dokumenty do Twoich stanowisk

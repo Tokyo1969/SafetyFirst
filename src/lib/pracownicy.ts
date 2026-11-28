@@ -26,6 +26,7 @@ export type Employee = {
   first_name: string
   last_name: string
   position: string | null
+  department: string | null
   training_category: CategoryId
   email: string | null
   birth_date: string | null
@@ -98,7 +99,7 @@ export function nextDue(trainings: Training[]): { kind: string; valid_until: str
 }
 
 // CSV (srednik, UTF-8 z BOM, Excel w PL). Daty RRRR-MM-DD lub DD.MM.RRRR.
-const HEADERS = ['imie', 'nazwisko', 'stanowisko', 'kategoria', 'email', 'data_urodzenia', 'data_rozpoczecia', 'data_zakonczenia'] as const
+const HEADERS = ['imie', 'nazwisko', 'stanowisko', 'dzial', 'kategoria', 'email', 'data_urodzenia', 'data_rozpoczecia', 'data_zakonczenia'] as const
 
 export function normalizeDate(raw: string): string | null | 'bad' {
   const s = raw.trim()
@@ -171,6 +172,7 @@ export function parseEmployeesCsv(text: string): ImportResult {
       first_name: first,
       last_name: last,
       position: get('stanowisko') || null,
+      department: get('dzial') || null,
       training_category: cat?.id ?? 'administracyjno_biurowi',
       email: email || null,
       birth_date: dates[0] as string | null,
@@ -189,12 +191,12 @@ const q = (v: string | null | undefined) => {
 export function employeesCsv(list: Employee[]): string {
   const lines = [HEADERS.join(';')]
   for (const e of list)
-    lines.push([e.first_name, e.last_name, e.position, categoryLabel(e.training_category), e.email, e.birth_date, e.hired_on, e.ended_on].map(q).join(';'))
+    lines.push([e.first_name, e.last_name, e.position, e.department, categoryLabel(e.training_category), e.email, e.birth_date, e.hired_on, e.ended_on].map(q).join(';'))
   return '﻿' + lines.join('\r\n') + '\r\n'
 }
 
 export function templateCsv(): string {
-  return '﻿' + HEADERS.join(';') + '\r\n' + 'Anna;Kowalska;Księgowa;Administracyjno-biurowi;anna@firma.pl;;2024-03-01;\r\n'
+  return '﻿' + HEADERS.join(';') + '\r\n' + 'Anna;Kowalska;Księgowa;Biuro;Administracyjno-biurowi;anna@firma.pl;;2024-03-01;\r\n'
 }
 
 export function trainingsCsv(list: Employee[], trainings: Training[]): string {

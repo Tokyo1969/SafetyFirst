@@ -206,7 +206,7 @@ function Sklep() {
               {(current || searching) && (
                 <div className="mt-4">
                   {heading && (
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-znak-jasny px-6 py-4 sm:px-7">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-znak-pasek px-6 py-4 sm:px-7">
                       <h2 className="text-2xl">{heading}</h2>
                       {(searching || (current && subcategories.length === 0)) && (
                         <p className="text-sm text-tusz-2" aria-live="polite">
@@ -237,7 +237,7 @@ function Sklep() {
                   )}
 
                   {ownDocsHeading && visible.length > 0 && (
-                    <div className="mt-12 flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-znak-jasny px-6 py-3 sm:px-7">
+                    <div className="mt-12 flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-znak-pasek px-6 py-3 sm:px-7">
                       <h3 className="text-xl">{wszystkie ? `Wszystkie dokumenty w dziale (${visible.length})` : `Dokumenty w tym dziale (${visible.length})`}</h3>
                       <button type="button" className="link text-sm font-semibold" onClick={() => setSearch({ wszystkie: wszystkie ? undefined : true })}>
                         {wszystkie ? 'Pokaż tylko dokumenty z tego poziomu' : `Pokaż też dokumenty z podkategorii (${current.total})`}
@@ -321,7 +321,7 @@ function Departments({ roots, kids }: { roots: CatalogCategory[]; kids: Map<stri
     <div className="mt-10 grid gap-12">
       {groups.map((g) => (
         <section key={g.area} aria-label={g.title}>
-          {groups.length > 1 && <h2 className="rounded-2xl bg-znak-jasny px-6 py-3 text-2xl sm:px-7">{g.title}</h2>}
+          {groups.length > 1 && <h2 className="rounded-2xl bg-znak-pasek px-6 py-3 text-2xl sm:px-7">{g.title}</h2>}
           <ul className={`${groups.length > 1 ? 'mt-4' : ''} grid gap-6 sm:grid-cols-2 xl:grid-cols-3 lg:gap-8`}>
             {g.list.map((c) => (
               <li key={c.id}>
@@ -340,13 +340,13 @@ function CategoryTile({ category, kids }: { category: CatalogCategory; kids: Cat
   const rest = kids.length - top.length
   return (
     <article className="panel flex h-full flex-col overflow-hidden">
-      <header className="bg-znak-jasny px-6 py-5 sm:px-7">
+      <header className="bg-znak-pasek px-6 py-5 sm:px-7">
         <h3 className="text-xl leading-snug">
           <Link to="/sklep" search={{ kategoria: category.slug }} className="hover:text-znak hover:underline">
             {category.name}
           </Link>
         </h3>
-        <p className="mt-1 text-sm font-semibold text-znak">{documents(category.total)}</p>
+        <p className="mt-1 text-sm font-semibold text-znak-ciemny">{documents(category.total)}</p>
       </header>
       <div className="flex flex-1 flex-col px-6 pt-5 pb-6 sm:px-7">
         {category.description && <p className="line-clamp-3 text-sm text-tusz-2">{category.description}</p>}

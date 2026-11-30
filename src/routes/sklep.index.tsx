@@ -135,7 +135,7 @@ function Sklep() {
         title="Dokumenty do pobrania"
         lead="Gotowe wzory dokumentów BHP i ochrony środowiska przygotowane przez specjalistę. Płacisz online, pobierasz od razu po zapłacie w zakładce Moje zakupy, fakturę VAT dostajesz e-mailem."
       />
-      <section className="sekcja bg-papier">
+      <section className="sekcja bg-znak-jasny/40">
         <div className="kontener">
           {!enabled ? (
             <div className="max-w-2xl">
@@ -206,7 +206,7 @@ function Sklep() {
               {(current || searching) && (
                 <div className="mt-4">
                   {heading && (
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-znak-jasny px-6 py-4 sm:px-7">
                       <h2 className="text-2xl">{heading}</h2>
                       {(searching || (current && subcategories.length === 0)) && (
                         <p className="text-sm text-tusz-2" aria-live="polite">
@@ -216,7 +216,7 @@ function Sklep() {
                       )}
                     </div>
                   )}
-                  {current?.description && !searching && <p className="mt-2 max-w-3xl text-tusz-2">{current.description}</p>}
+                  {current?.description && !searching && <p className="mt-3 max-w-3xl px-1 text-tusz-2">{current.description}</p>}
                   {searching && current && (
                     <p className="mt-2 text-sm text-tusz-2">
                       Szukamy tylko w tym dziale.{' '}
@@ -227,7 +227,7 @@ function Sklep() {
                   )}
 
                   {!searching && subcategories.length > 0 && (
-                    <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <ul className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3 lg:gap-8">
                       {subcategories.map((c) => (
                         <li key={c.id}>
                           <CategoryTile category={c} kids={tree.kids.get(c.id) ?? []} />
@@ -237,7 +237,7 @@ function Sklep() {
                   )}
 
                   {ownDocsHeading && visible.length > 0 && (
-                    <div className="mt-10 flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="mt-12 flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-znak-jasny px-6 py-3 sm:px-7">
                       <h3 className="text-xl">{wszystkie ? `Wszystkie dokumenty w dziale (${visible.length})` : `Dokumenty w tym dziale (${visible.length})`}</h3>
                       <button type="button" className="link text-sm font-semibold" onClick={() => setSearch({ wszystkie: wszystkie ? undefined : true })}>
                         {wszystkie ? 'Pokaż tylko dokumenty z tego poziomu' : `Pokaż też dokumenty z podkategorii (${current.total})`}
@@ -294,7 +294,7 @@ function ProductList({
   const [limit, setLimit] = useState(PAGE)
   return (
     <>
-      <ul className="mt-4 grid gap-3">
+      <ul className="mt-5 grid gap-4">
         {items.slice(0, limit).map((p) => (
           <li key={p.id}>
             <ProductRow product={p} path={showPath ? pathOf(p) : undefined} />
@@ -318,11 +318,11 @@ function Departments({ roots, kids }: { roots: CatalogCategory[]; kids: Map<stri
     return <p className="mt-8">Sklep jest w przygotowaniu. Zajrzyj do nas wkrótce.</p>
   }
   return (
-    <div className="mt-8 grid gap-10">
+    <div className="mt-10 grid gap-12">
       {groups.map((g) => (
         <section key={g.area} aria-label={g.title}>
-          {groups.length > 1 && <h2 className="text-2xl">{g.title}</h2>}
-          <ul className={`${groups.length > 1 ? 'mt-4' : ''} grid gap-4 sm:grid-cols-2 xl:grid-cols-3`}>
+          {groups.length > 1 && <h2 className="rounded-2xl bg-znak-jasny px-6 py-3 text-2xl sm:px-7">{g.title}</h2>}
+          <ul className={`${groups.length > 1 ? 'mt-4' : ''} grid gap-6 sm:grid-cols-2 xl:grid-cols-3 lg:gap-8`}>
             {g.list.map((c) => (
               <li key={c.id}>
                 <CategoryTile category={c} kids={kids.get(c.id) ?? []} />
@@ -339,35 +339,39 @@ function CategoryTile({ category, kids }: { category: CatalogCategory; kids: Cat
   const top = [...kids].sort((a, b) => b.total - a.total).slice(0, KIDS_PREVIEW)
   const rest = kids.length - top.length
   return (
-    <article className="panel flex h-full flex-col">
-      <h3 className="text-xl leading-snug">
-        <Link to="/sklep" search={{ kategoria: category.slug }} className="hover:text-znak hover:underline">
-          {category.name}
-        </Link>
-      </h3>
-      <p className="mt-1 text-sm font-semibold text-znak">{documents(category.total)}</p>
-      {category.description && <p className="mt-2 line-clamp-3 text-sm text-tusz-2">{category.description}</p>}
-      {top.length > 0 && (
-        <ul className="mt-4 grid gap-1 border-t border-linia pt-3 text-sm">
-          {top.map((k) => (
-            <li key={k.id}>
-              <Link
-                to="/sklep"
-                search={{ kategoria: k.slug }}
-                className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1 hover:bg-mgla"
-              >
-                <span>{k.name}</span>
-                <span className="shrink-0 text-tusz-2">{k.total}</span>
-              </Link>
-            </li>
-          ))}
-          {rest > 0 && <li className="px-2 py-1 text-tusz-2">i jeszcze {rest} {rest === 1 ? 'podkategoria' : rest < 5 ? 'podkategorie' : 'podkategorii'}</li>}
-        </ul>
-      )}
-      <div className="mt-auto pt-4">
-        <Link to="/sklep" search={{ kategoria: category.slug }} className="btn btn-obrys min-h-11 px-4">
-          {kids.length > 0 ? 'Zobacz dział' : 'Zobacz dokumenty'}
-        </Link>
+    <article className="panel flex h-full flex-col overflow-hidden">
+      <header className="bg-znak-jasny px-6 py-5 sm:px-7">
+        <h3 className="text-xl leading-snug">
+          <Link to="/sklep" search={{ kategoria: category.slug }} className="hover:text-znak hover:underline">
+            {category.name}
+          </Link>
+        </h3>
+        <p className="mt-1 text-sm font-semibold text-znak">{documents(category.total)}</p>
+      </header>
+      <div className="flex flex-1 flex-col px-6 pt-5 pb-6 sm:px-7">
+        {category.description && <p className="line-clamp-3 text-sm text-tusz-2">{category.description}</p>}
+        {top.length > 0 && (
+          <ul className={`${category.description ? 'mt-4 border-t border-linia pt-3 ' : ''}grid gap-1 text-sm`}>
+            {top.map((k) => (
+              <li key={k.id}>
+                <Link
+                  to="/sklep"
+                  search={{ kategoria: k.slug }}
+                  className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-mgla"
+                >
+                  <span>{k.name}</span>
+                  <span className="shrink-0 text-tusz-2">{k.total}</span>
+                </Link>
+              </li>
+            ))}
+            {rest > 0 && <li className="px-2 py-1 text-tusz-2">i jeszcze {rest} {rest === 1 ? 'podkategoria' : rest < 5 ? 'podkategorie' : 'podkategorii'}</li>}
+          </ul>
+        )}
+        <div className="mt-auto pt-5">
+          <Link to="/sklep" search={{ kategoria: category.slug }} className="btn btn-obrys min-h-11 px-5">
+            {kids.length > 0 ? 'Zobacz dział' : 'Zobacz dokumenty'}
+          </Link>
+        </div>
       </div>
     </article>
   )

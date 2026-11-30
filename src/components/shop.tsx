@@ -76,7 +76,7 @@ export function ProductTile({ product }: { product: CatalogProduct }) {
 // Kompaktowy wiersz na listach (decyzja 30.11.2026): mala miniatura, duzy podglad jest dopiero na karcie produktu.
 export function ProductRow({ product, path }: { product: CatalogProduct; path?: string }) {
   return (
-    <article className="panel flex items-center gap-4 p-3 sm:gap-5 sm:p-4">
+    <article className="panel flex items-center gap-4 p-4 sm:gap-6 sm:px-7 sm:py-5">
       <Link
         to="/sklep/$slug"
         params={{ slug: product.slug }}

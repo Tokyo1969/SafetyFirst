@@ -8,7 +8,18 @@ import type { ShopProduct } from '../lib/shop'
 // dokumenty i pakiety, i tylko z wlaczonych kategorii (Natalia steruje widocznoscia wlaczajac kategorie w panelu).
 export const SHOP_TYPES = ['document', 'bundle'] as const
 
-export type CatalogCategory = { id: string; slug: string; name: string; area: Area; description: string | null; count: number }
+// count = dokumenty bezposrednio w kategorii, total = razem z podkategoriami. parent_id tylko gdy rodzic tez jest w sklepie.
+export type CatalogCategory = {
+  id: string
+  slug: string
+  name: string
+  area: Area
+  description: string | null
+  parent_id: string | null
+  sort_order: number
+  count: number
+  total: number
+}
 export type CatalogProduct = ShopProduct & {
   slug: string
   category_id: string
@@ -68,8 +79,8 @@ function toCatalogProduct(row: Row): CatalogProduct {
 const typeFilter = `type=in.(${SHOP_TYPES.join(',')})`
 const shopFilter = `status=eq.published&is_visible=eq.true&${typeFilter}`
 
-async function activeCategories(): Promise<Omit<CatalogCategory, 'count'>[]> {
-  return anonRest('categories?select=id,slug,name,area,description&is_active=eq.true&order=sort_order,name')
+async function activeCategories(): Promise<Omit<CatalogCategory, 'count' | 'total'>[]> {
+  return anonRest('categories?select=id,slug,name,area,description,parent_id,sort_order&is_active=eq.true&order=sort_order,name')
 }
 
 export const getCatalog = createServerFn({ method: 'GET' }).handler(async (): Promise<Catalog> => {
@@ -82,10 +93,24 @@ export const getCatalog = createServerFn({ method: 'GET' }).handler(async (): Pr
     const products = rows.filter((r) => active.has(String(r.category_id))).map(toCatalogProduct)
     const counts = new Map<string, number>()
     for (const p of products) counts.set(p.category_id, (counts.get(p.category_id) ?? 0) + 1)
-    return {
-      categories: categories.filter((c) => counts.has(c.id)).map((c) => ({ ...c, count: counts.get(c.id) ?? 0 })),
-      products,
+    const children = new Map<string, string[]>()
+    for (const c of categories) {
+      if (c.parent_id && active.has(c.parent_id)) children.set(c.parent_id, [...(children.get(c.parent_id) ?? []), c.id])
     }
+    const total = (id: string, seen: Set<string> = new Set()): number => {
+      if (seen.has(id)) return 0
+      seen.add(id)
+      return (counts.get(id) ?? 0) + (children.get(id) ?? []).reduce((sum, child) => sum + total(child, seen), 0)
+    }
+    const tree = categories
+      .map((c) => ({
+        ...c,
+        parent_id: c.parent_id && active.has(c.parent_id) ? c.parent_id : null,
+        count: counts.get(c.id) ?? 0,
+        total: total(c.id),
+      }))
+      .filter((c) => c.total > 0)
+    return { categories: tree, products }
   } catch (e) {
     console.error('shop: katalog', e)
     return { categories: [], products: [] }

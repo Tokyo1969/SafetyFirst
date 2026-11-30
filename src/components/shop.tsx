@@ -73,6 +73,43 @@ export function ProductTile({ product }: { product: CatalogProduct }) {
   )
 }
 
+// Kompaktowy wiersz na listach (decyzja 30.11.2026): mala miniatura, duzy podglad jest dopiero na karcie produktu.
+export function ProductRow({ product, path }: { product: CatalogProduct; path?: string }) {
+  return (
+    <article className="panel flex items-center gap-4 p-3 sm:gap-5 sm:p-4">
+      <Link
+        to="/sklep/$slug"
+        params={{ slug: product.slug }}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="block h-20 w-16 shrink-0 overflow-hidden rounded-lg border border-linia bg-mgla sm:h-24 sm:w-[4.5rem]"
+      >
+        {product.preview ? (
+          <img src={product.preview} alt="" loading="lazy" decoding="async" className="size-full object-cover object-top" />
+        ) : (
+          <DocPlaceholder />
+        )}
+      </Link>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold tracking-wide text-tusz-2 uppercase">
+          {docTypeLabel(product)}
+          {path ? <span className="font-normal normal-case tracking-normal"> · {path}</span> : null}
+        </p>
+        <h3 className="mt-0.5 text-base leading-snug sm:text-lg">
+          <Link to="/sklep/$slug" params={{ slug: product.slug }} className="hover:text-znak hover:underline">
+            {product.title}
+          </Link>
+        </h3>
+        {product.short_description && <p className="mt-1 hidden line-clamp-2 text-sm text-tusz-2 md:block">{product.short_description}</p>}
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-5">
+        <Price net={product.price_net_cents} vat={product.vat_rate} />
+        <AddToCart id={product.id} className="min-h-11 px-4" />
+      </div>
+    </article>
+  )
+}
+
 export function DocPlaceholder() {
   return (
     <div className="grid size-full place-items-center text-tusz-2/40">

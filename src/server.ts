@@ -4,6 +4,7 @@ import { API_CATALOG_LINK, API_CATALOG_PATH, apiCatalogResponse } from './server
 import { STRIPE_WEBHOOK_PATH, handleStripeWebhook } from './server/stripe-webhook'
 import { DOWNLOAD_PATH, handleDownload } from './server/download'
 import { REMINDERS_PATH, handleReminders } from './server/reminders'
+import { maintenanceResponse } from './server/maintenance'
 
 export default createServerEntry({
   fetch: async (request, options) => {
@@ -12,6 +13,8 @@ export default createServerEntry({
     if (path === STRIPE_WEBHOOK_PATH) return handleStripeWebhook(request)
     if (path === DOWNLOAD_PATH) return handleDownload(request)
     if (path === REMINDERS_PATH) return handleReminders(request)
+    const maintenance = maintenanceResponse(path)
+    if (maintenance) return maintenance
     const response = await handleMarkdownRequest(request, (htmlRequest) => serverEntry.fetch(htmlRequest, options))
     if (path !== '/' || (request.method !== 'GET' && request.method !== 'HEAD')) return response
 

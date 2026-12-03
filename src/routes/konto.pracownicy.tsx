@@ -465,7 +465,10 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
           </tbody>
         </table>
       )}
-      {canWrite && <form className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4" onSubmit={dodaj}>
+      {canWrite && <form className={`${list.length > 0 ? 'mt-6 border-t-2 border-linia pt-5' : 'mt-2'} grid gap-3 sm:grid-cols-3 lg:grid-cols-4`} onSubmit={dodaj} aria-labelledby={`nowe-${emp.id}`}>
+        <h4 id={`nowe-${emp.id}`} className="text-base font-bold uppercase tracking-wide text-znak-ciemny sm:col-span-3 lg:col-span-4">
+          {list.length > 0 ? 'Dodaj kolejne szkolenie' : 'Dodaj szkolenie'}
+        </h4>
         <div>
           <label htmlFor={`k-${emp.id}`} className="block text-sm font-semibold">Rodzaj</label>
           <select id={`k-${emp.id}`} className="pole mt-1 w-full" value={kind} onChange={(e) => (setKind(e.target.value as KindId), setTouched(false))}>
@@ -511,7 +514,7 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
           <label htmlFor={`c-${emp.id}`} className="block text-sm font-semibold">{kind === 'badania' ? 'Numer orzeczenia (opcjonalnie)' : 'Numer zaświadczenia (opcjonalnie)'}</label>
           <input id={`c-${emp.id}`} className="pole mt-1 w-full" value={cert} onChange={(e) => setCert(e.target.value)} />
         </div>
-        <div className="flex items-end"><button type="submit" className="btn btn-obrys">Dodaj wpis</button></div>
+        <div className="flex items-end"><button type="submit" className="btn btn-zielony">{list.length > 0 ? 'Dodaj kolejne szkolenie' : 'Dodaj szkolenie'}</button></div>
       </form>}
       {months && !touched && (
         <p className="mt-2 text-xs text-tusz-2">

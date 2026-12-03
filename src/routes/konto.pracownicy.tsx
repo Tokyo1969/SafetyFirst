@@ -12,6 +12,9 @@ import {
   formatDate,
   kindLabel,
   nextDue,
+  RESULTS,
+  resultLabel,
+  type ResultId,
   parseEmployeesCsv,
   ruleMonths,
   statusOf,
@@ -384,6 +387,10 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
   const [label, setLabel] = useState('')
   const [done, setDone] = useState(todayIso())
   const [valid, setValid] = useState('')
+  const [cert, setCert] = useState('')
+  const [provider, setProvider] = useState('')
+  const [result, setResult] = useState<ResultId>('zdolny')
+  const [restr, setRestr] = useState('')
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -396,7 +403,8 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
     e.preventDefault()
     setError(null)
     if (!done) return setError('Podaj datę szkolenia.')
-    if (kind === 'specjalistyczne' && !label.trim()) return setError('Podaj nazwę szkolenia specjalistycznego.')
+    if ((kind === 'specjalistyczne' || kind === 'uprawnienia') && !label.trim()) return setError(kind === 'uprawnienia' ? 'Podaj rodzaj uprawnień, np. SEP, UDT, wózki widłowe.' : 'Podaj nazwę szkolenia specjalistycznego.')
+    if (kind === 'badania' && result === 'z_ograniczeniami' && !restr.trim()) return setError('Opisz ograniczenia z orzeczenia lekarskiego.')
     const { error } = await kontoClient().from('employee_trainings').insert({
       company_id: companyId,
       employee_id: emp.id,
@@ -404,9 +412,17 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
       label: label.trim() || null,
       completed_on: done,
       valid_until: validValue || null,
+      certificate_no: cert.trim() || null,
+      provider: kind === 'badania' ? null : provider.trim() || null,
+      result: kind === 'badania' ? result : null,
+      note: kind === 'badania' && result === 'z_ograniczeniami' ? restr.trim() : null,
     })
     if (error) return setError('Nie udało się zapisać szkolenia.')
     setLabel('')
+    setCert('')
+    setProvider('')
+    setRestr('')
+    setResult('zdolny')
     setTouched(false)
     setValid('')
     await onChange()
@@ -427,6 +443,7 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
               <th className="py-1 pr-3 font-semibold">Rodzaj</th>
               <th className="py-1 pr-3 font-semibold">Data</th>
               <th className="py-1 pr-3 font-semibold">Ważne do</th>
+              <th className="py-1 pr-3 font-semibold">Szczegóły</th>
               <th />
             </tr>
           </thead>
@@ -438,6 +455,9 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
                   <td className="py-1 pr-3">{kindLabel(t.kind)}{t.label ? `: ${t.label}` : ''}</td>
                   <td className="py-1 pr-3">{formatDate(t.completed_on)}</td>
                   <td className={`py-1 pr-3 ${st === 'expired' ? 'font-semibold text-blad' : ''}`}>{t.valid_until ? formatDate(t.valid_until) : 'bez terminu'}</td>
+                  <td className="py-1 pr-3 text-tusz-2">
+                    {[t.result ? resultLabel(t.result) : null, t.result === 'z_ograniczeniami' ? t.note : null, t.certificate_no ? `nr ${t.certificate_no}` : null, t.provider].filter(Boolean).join(' · ') || '–'}
+                  </td>
                   <td className="py-1 text-right">{canWrite && <button type="button" className="link text-blad" onClick={() => usun(t.id)}>Usuń</button>}</td>
                 </tr>
               )
@@ -445,7 +465,7 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
           </tbody>
         </table>
       )}
-      {canWrite && <form className="mt-4 grid gap-3 sm:grid-cols-4" onSubmit={dodaj}>
+      {canWrite && <form className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4" onSubmit={dodaj}>
         <div>
           <label htmlFor={`k-${emp.id}`} className="block text-sm font-semibold">Rodzaj</label>
           <select id={`k-${emp.id}`} className="pole mt-1 w-full" value={kind} onChange={(e) => (setKind(e.target.value as KindId), setTouched(false))}>
@@ -460,12 +480,37 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
           <label htmlFor={`v-${emp.id}`} className="block text-sm font-semibold">Ważne do</label>
           <input id={`v-${emp.id}`} type="date" className="pole mt-1 w-full" value={validValue} onChange={(e) => (setValid(e.target.value), setTouched(true))} />
         </div>
-        {(kind === 'specjalistyczne') && (
+        {(kind === 'specjalistyczne' || kind === 'uprawnienia') && (
           <div>
-            <label htmlFor={`l-${emp.id}`} className="block text-sm font-semibold">Nazwa</label>
-            <input id={`l-${emp.id}`} className="pole mt-1 w-full" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <label htmlFor={`l-${emp.id}`} className="block text-sm font-semibold">{kind === 'uprawnienia' ? 'Rodzaj uprawnień' : 'Nazwa'}</label>
+            <input id={`l-${emp.id}`} className="pole mt-1 w-full" placeholder={kind === 'uprawnienia' ? 'np. SEP, UDT, wózki widłowe' : undefined} value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
         )}
+        {kind === 'badania' ? (
+          <>
+            <div>
+              <label htmlFor={`r-${emp.id}`} className="block text-sm font-semibold">Orzeczenie lekarskie</label>
+              <select id={`r-${emp.id}`} className="pole mt-1 w-full" value={result} onChange={(e) => setResult(e.target.value as ResultId)}>
+                {RESULTS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </select>
+            </div>
+            {result === 'z_ograniczeniami' && (
+              <div>
+                <label htmlFor={`o-${emp.id}`} className="block text-sm font-semibold">Ograniczenia</label>
+                <input id={`o-${emp.id}`} className="pole mt-1 w-full" value={restr} onChange={(e) => setRestr(e.target.value)} />
+              </div>
+            )}
+          </>
+        ) : (
+          <div>
+            <label htmlFor={`p-${emp.id}`} className="block text-sm font-semibold">Jednostka szkoląca (opcjonalnie)</label>
+            <input id={`p-${emp.id}`} className="pole mt-1 w-full" value={provider} onChange={(e) => setProvider(e.target.value)} />
+          </div>
+        )}
+        <div>
+          <label htmlFor={`c-${emp.id}`} className="block text-sm font-semibold">{kind === 'badania' ? 'Numer orzeczenia (opcjonalnie)' : 'Numer zaświadczenia (opcjonalnie)'}</label>
+          <input id={`c-${emp.id}`} className="pole mt-1 w-full" value={cert} onChange={(e) => setCert(e.target.value)} />
+        </div>
         <div className="flex items-end"><button type="submit" className="btn btn-obrys">Dodaj wpis</button></div>
       </form>}
       {months && !touched && (

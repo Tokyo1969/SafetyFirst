@@ -16,7 +16,16 @@ export const KINDS = [
   { id: 'pierwsza_pomoc', label: 'Pierwsza pomoc' },
   { id: 'specjalistyczne', label: 'Szkolenie specjalistyczne' },
   { id: 'badania', label: 'Badania lekarskie' },
+  { id: 'uprawnienia', label: 'Uprawnienia (SEP, UDT, wózki, wysokość…)' },
 ] as const
+
+export const RESULTS = [
+  { id: 'zdolny', label: 'Zdolny do pracy' },
+  { id: 'z_ograniczeniami', label: 'Zdolny z ograniczeniami' },
+  { id: 'niezdolny', label: 'Niezdolny do pracy' },
+] as const
+export type ResultId = (typeof RESULTS)[number]['id']
+export const resultLabel = (id: string | null) => RESULTS.find((r) => r.id === id)?.label ?? ''
 
 export type CategoryId = (typeof CATEGORIES)[number]['id']
 export type KindId = (typeof KINDS)[number]['id']
@@ -43,6 +52,9 @@ export type Training = {
   completed_on: string
   valid_until: string | null
   note: string | null
+  certificate_no: string | null
+  provider: string | null
+  result: ResultId | null
 }
 
 export type Rule = { kind: string; category: string; months: number | null; confirmed: boolean }
@@ -86,7 +98,7 @@ export const formatDate = (iso: string | null) => (iso ? iso.split('-').reverse(
 export function nextDue(trainings: Training[]): { kind: string; valid_until: string } | null {
   const latest = new Map<string, Training>()
   for (const t of trainings) {
-    const key = t.kind === 'specjalistyczne' ? `s:${t.label ?? ''}` : t.kind
+    const key = t.kind === 'specjalistyczne' || t.kind === 'uprawnienia' ? `s:${t.label ?? ''}` : t.kind
     const cur = latest.get(key)
     if (!cur || cur.completed_on < t.completed_on) latest.set(key, t)
   }
@@ -200,10 +212,10 @@ export function templateCsv(): string {
 }
 
 export function trainingsCsv(list: Employee[], trainings: Training[]): string {
-  const lines = ['imie;nazwisko;rodzaj;nazwa;data_szkolenia;wazne_do']
+  const lines = ['imie;nazwisko;rodzaj;nazwa;data_szkolenia;wazne_do;numer_zaswiadczenia;jednostka;wynik']
   for (const t of trainings) {
     const e = list.find((x) => x.id === t.employee_id)
-    if (e) lines.push([e.first_name, e.last_name, kindLabel(t.kind), t.label, t.completed_on, t.valid_until].map(q).join(';'))
+    if (e) lines.push([e.first_name, e.last_name, kindLabel(t.kind), t.label, t.completed_on, t.valid_until, t.certificate_no, t.provider, resultLabel(t.result)].map(q).join(';'))
   }
   return '﻿' + lines.join('\r\n') + '\r\n'
 }

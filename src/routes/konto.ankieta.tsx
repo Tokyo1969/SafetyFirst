@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { site } from '../config/site'
 import { HAZARDS, EMPTY_SURVEY, POSITION_PRESETS, RISK_ASSESSMENT_OPTIONS, SURVEY_BANDS, SURVEY_INDUSTRIES, type SurveyAnswers } from '../data/survey'
 import { kontoClient } from '../lib/konto'
@@ -12,7 +12,16 @@ import { notifySurveyCompleted } from '../server/survey'
 export const Route = createFileRoute('/konto/ankieta')({ component: Ankieta })
 
 function Ankieta() {
-  const { role: rola } = useKonto()
+  const { role: rola, company } = useKonto()
+  // Konta bez firmy (np. administratora serwisu) nie maja czego zapisywac: wczesniej przycisk nic nie robil.
+  if (!company)
+    return (
+      <section className="panel p-6 sm:p-8">
+        <h2 className="text-2xl">Ankieta firmy</h2>
+        <p className="mt-3">Ankieta dotyczy kont klientów z przypisaną firmą. To konto nie ma firmy (np. konto administratora serwisu), więc nie ma czego zapisać.</p>
+        <Link to="/konto" className="btn btn-obrys mt-5">Wróć do panelu</Link>
+      </section>
+    )
   if (rola !== 'owner') return <section className="panel p-6 sm:p-8"><h2 className="text-2xl">Ankieta firmy</h2><p className="mt-3">Ankietę wypełnia właściciel konta.</p></section>
   return <AnkietaForm />
 }
@@ -25,6 +34,12 @@ function AnkietaForm() {
   const [firma, setFirma] = useState({ name: '', nip: '', street: '', postcode: '', city: '', phone: '' })
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  // Komunikat bledu jest przy przycisku na dole dlugiego formularza: przewijamy do niego, zeby go nie przeoczyc.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [error])
 
   useEffect(() => {
     if (survey) {
@@ -58,7 +73,7 @@ function AnkietaForm() {
 
   async function zapisz(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!company) return
+    if (!company) return setError('To konto nie ma przypisanej firmy, więc nie można zapisać ankiety.')
     setError(null)
     if (!a.industry_id) return setError('Wybierz branżę.')
     if (a.employee_band === null) return setError('Wybierz liczbę pracowników.')
@@ -222,7 +237,7 @@ function AnkietaForm() {
         </p>
       </section>
 
-      {error && <p role="alert" className="font-semibold text-blad">{error}</p>}
+      {error && <p ref={errorRef} tabIndex={-1} role="alert" className="font-semibold text-blad">{error}</p>}
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" className="btn btn-zielony" disabled={saving}>{saving ? 'Zapisuję…' : gotowa ? 'Zapisz zmiany' : 'Zapisz ankietę'}</button>
         {!gotowa && <button type="button" className="btn btn-obrys" onClick={pomin}>Pomiń na razie</button>}

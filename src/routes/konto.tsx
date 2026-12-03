@@ -121,7 +121,7 @@ function Panel({ session }: { session: Session }) {
 
   // Pierwsze wejscie na strone glowna panelu bez ankiety: pokazujemy ankiete (mozna ja pominac).
   useEffect(() => {
-    if (!ready || role !== 'owner' || pathname !== '/konto') return
+    if (!ready || !company || role !== 'owner' || pathname !== '/konto') return
     if (survey?.completed_at) return
     let skipped = false
     try {
@@ -130,7 +130,7 @@ function Panel({ session }: { session: Session }) {
       skipped = false
     }
     if (!skipped) navigate({ to: '/konto/ankieta', replace: true })
-  }, [ready, role, pathname, survey, navigate])
+  }, [ready, company, role, pathname, survey, navigate])
 
   const ankietaGotowa = Boolean(survey?.completed_at)
 
@@ -159,7 +159,7 @@ function Panel({ session }: { session: Session }) {
           ))}
         </nav>
 
-        {ready && role === 'owner' && !ankietaGotowa && pathname !== '/konto/ankieta' && (
+        {ready && company && role === 'owner' && !ankietaGotowa && pathname !== '/konto/ankieta' && (
           <aside className="panel flex flex-wrap items-center justify-between gap-4 border-l-4 border-tasma p-5 sm:p-6" aria-label="Ankieta firmy">
             <p className="max-w-2xl text-sm">
               <strong>Uzupełnij ankietę firmy (około 3 minut).</strong> Dzięki niej dopasujemy dokumenty do Twoich stanowisk

@@ -39,3 +39,15 @@ export function dataPl(iso: string): string {
 }
 
 export const SURVEY_SKIP_KEY = 'sf-ankieta-pominieta'
+
+// Podglad zakladki Pracownicy przed wlaczeniem site.panel.pracownicy: wejscie na /konto?pracownicy=1 zapamietuje
+// wybor w karcie (sessionStorage). Dziala tylko po stronie przegladarki, zakladka nadal wymaga akceptacji umowy powierzenia.
+export const PRACOWNICY_PREVIEW_KEY = 'sf-pracownicy'
+export function pracownicyPreview(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).get('pracownicy') === '1') sessionStorage.setItem(PRACOWNICY_PREVIEW_KEY, '1')
+    return sessionStorage.getItem(PRACOWNICY_PREVIEW_KEY) === '1'
+  } catch {
+    return false
+  }
+}

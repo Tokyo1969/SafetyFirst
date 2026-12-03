@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { site } from '../config/site'
 import { kontoClient } from '../lib/konto'
-import { dataPl, useKonto } from '../lib/konto-ctx'
+import { dataPl, pracownicyPreview, useKonto } from '../lib/konto-ctx'
 import {
   CATEGORIES,
   KINDS,
@@ -45,7 +45,7 @@ function download(name: string, content: string) {
 }
 
 function Pracownicy() {
-  if (!site.panel.pracownicy) {
+  if (!site.panel.pracownicy && !pracownicyPreview()) {
     return (
       <section className="panel p-6 sm:p-8">
         <h2 className="text-2xl">Pracownicy</h2>

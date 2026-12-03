@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Logowanie } from '../components/konto/Logowanie'
 import { site } from '../config/site'
 import { kontoClient } from '../lib/konto'
-import { KontoContext, SURVEY_SKIP_KEY, type Company, type MemberRole, type SurveyRow } from '../lib/konto-ctx'
+import { KontoContext, SURVEY_SKIP_KEY, pracownicyPreview, type Company, type MemberRole, type SurveyRow } from '../lib/konto-ctx'
 import { EMPTY_SURVEY } from '../data/survey'
 import { pageHead } from '../lib/seo'
 
@@ -56,13 +56,14 @@ function Konto() {
   )
 }
 
-const ZAKLADKI = [
-  { to: '/konto', label: 'Przegląd', exact: true },
-  { to: '/konto/firma', label: 'Firma i konto' },
-  ...(site.panel.pracownicy ? [{ to: '/konto/pracownicy', label: 'Pracownicy' }] : []),
-  { to: '/konto/zamowienia', label: 'Zamówienia i faktury' },
-  { to: '/konto/dokumenty', label: 'Dokumenty kupione' },
-] as const
+const zakladki = (pracownicy: boolean) =>
+  [
+    { to: '/konto', label: 'Przegląd', exact: true },
+    { to: '/konto/firma', label: 'Firma i konto' },
+    ...(pracownicy ? [{ to: '/konto/pracownicy', label: 'Pracownicy' }] : []),
+    { to: '/konto/zamowienia', label: 'Zamówienia i faktury' },
+    { to: '/konto/dokumenty', label: 'Dokumenty kupione' },
+  ] as const
 
 function Panel({ session }: { session: Session }) {
   const [company, setCompany] = useState<Company | null>(null)
@@ -70,6 +71,7 @@ function Panel({ session }: { session: Session }) {
   const [role, setRole] = useState<MemberRole>('owner')
   const [departments, setDepartments] = useState<string[] | null>(null)
   const [ready, setReady] = useState(false)
+  const pracownicy = site.panel.pracownicy || pracownicyPreview()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
@@ -146,7 +148,7 @@ function Panel({ session }: { session: Session }) {
         </div>
 
         <nav aria-label="Zakładki panelu" className="flex flex-wrap gap-2 border-b border-linia pb-3">
-          {ZAKLADKI.map((z) => (
+          {zakladki(pracownicy).map((z) => (
             <Link
               key={z.to}
               to={z.to}

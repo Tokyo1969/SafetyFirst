@@ -266,7 +266,7 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
   if (!emps) return <p>{error ?? 'Wczytuję…'}</p>
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <section className="panel p-6 sm:p-8" aria-labelledby="prac-h">
         <h2 id="prac-h" className="text-2xl">Pracownicy i szkolenia</h2>
         <p className="mt-2 text-sm text-tusz-2">
@@ -359,23 +359,17 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
         {widoczni.length === 0 ? (
           <p className="mt-4 text-tusz-2">{archive ? 'Archiwum jest puste.' : 'Brak pracowników. Dodaj pierwszego albo zaimportuj plik CSV.'}</p>
         ) : (
-          <ul className="mt-4 grid gap-3">
+          <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5">
             {widoczni.map((e) => {
               const mine = trainings.filter((t) => t.employee_id === e.id)
               const due = nextDue(mine)
               const st = statusOf(due?.valid_until ?? null)
               return (
-                <li key={e.id} className="rounded-xl border border-linia p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="font-semibold">{e.last_name} {e.first_name}</p>
-                      <p className="text-sm text-tusz-2">{[e.position, e.department, categoryLabel(e.training_category)].filter(Boolean).join(' · ')}</p>
-                    </div>
-                    <p className={`text-sm font-semibold ${st === 'expired' ? 'text-blad' : st === 'soon' ? 'text-tusz' : 'text-znak'}`}>
-                      {due ? `${dueLabel(due.kind)}: ${st === 'expired' ? 'po terminie' : 'ważne do'} ${formatDate(due.valid_until)}` : 'Brak terminów'}
-                    </p>
-                    <div className="flex gap-3 text-sm">
-                      <button type="button" className="link" onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Zwiń szkolenia' : `Szkolenia (${mine.length})`}</button>
+                <li key={e.id} className="rounded-xl border-2 border-znak-ciemny bg-white p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                    <h4 className="text-lg font-semibold">{e.last_name} {e.first_name}</h4>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                      <button type="button" className="link" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Zwiń szkolenia' : `Szkolenia (${mine.length})`}</button>
                       {canWrite && (
                         <>
                           <button type="button" className="link" onClick={() => (setForm({
@@ -387,6 +381,25 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
                       )}
                     </div>
                   </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-linia pt-3 text-sm lg:grid-cols-4">
+                    {[
+                      ['Stanowisko', e.position],
+                      ['Dział', e.department],
+                      ['Grupa szkoleniowa', categoryLabel(e.training_category)],
+                    ].map(([nazwa, wartosc]) => (
+                      <div key={nazwa} className="min-w-0">
+                        <dt className="text-xs text-tusz-2">{nazwa}</dt>
+                        <dd className="mt-0.5 font-medium break-words">{wartosc || '–'}</dd>
+                      </div>
+                    ))}
+                    <div className="min-w-0">
+                      <dt className="text-xs text-tusz-2">Najbliższy termin</dt>
+                      {due && <dd className="mt-0.5 font-medium">{dueLabel(due.kind)}</dd>}
+                      <dd className={`mt-0.5 font-semibold ${!due ? 'text-tusz-2' : st === 'expired' ? 'text-blad' : st === 'soon' ? 'text-tusz' : 'text-znak'}`}>
+                        {due ? `${st === 'expired' ? 'po terminie' : 'ważne do'} ${formatDate(due.valid_until)}` : 'Brak terminów'}
+                      </dd>
+                    </div>
+                  </dl>
                   {open === e.id && <Szkolenia emp={e} canWrite={canWrite} companyId={companyId} list={mine} rules={rules} onChange={wczytaj} />}
                 </li>
               )
@@ -453,13 +466,14 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
   return (
     <div className="mt-4 border-t border-linia pt-4">
       {list.length > 0 && (
-        <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-left text-sm">
           <thead>
             <tr className="text-tusz-2">
-              <th className="py-1 pr-3 font-semibold">Rodzaj</th>
-              <th className="py-1 pr-3 font-semibold">Data</th>
-              <th className="py-1 pr-3 font-semibold">Ważne do (wstępne: termin okresowego)</th>
-              <th className="py-1 pr-3 font-semibold">Szczegóły</th>
+              <th className="py-2 pr-4 font-semibold">Rodzaj</th>
+              <th className="py-2 pr-4 font-semibold">Data</th>
+              <th className="py-2 pr-4 font-semibold">Ważne do (wstępne: termin okresowego)</th>
+              <th className="py-2 pr-4 font-semibold">Szczegóły</th>
               <th />
             </tr>
           </thead>
@@ -468,20 +482,21 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
               const st = statusOf(t.valid_until)
               return (
                 <tr key={t.id} className="border-t border-linia">
-                  <td className="py-1 pr-3">{kindLabel(t.kind)}{t.label ? `: ${t.label}` : ''}</td>
-                  <td className="py-1 pr-3">{formatDate(t.completed_on)}</td>
-                  <td className={`py-1 pr-3 ${st === 'expired' ? 'font-semibold text-blad' : ''}`}>{t.valid_until ? formatDate(t.valid_until) : 'bez terminu'}</td>
-                  <td className="py-1 pr-3 text-tusz-2">
+                  <td className="py-2 pr-4">{kindLabel(t.kind)}{t.label ? `: ${t.label}` : ''}</td>
+                  <td className="py-2 pr-4">{formatDate(t.completed_on)}</td>
+                  <td className={`py-2 pr-4 ${st === 'expired' ? 'font-semibold text-blad' : ''}`}>{t.valid_until ? formatDate(t.valid_until) : 'bez terminu'}</td>
+                  <td className="py-2 pr-4 text-tusz-2">
                     {[t.result ? resultLabel(t.result) : null, t.result === 'z_ograniczeniami' ? t.note : null, t.certificate_no ? `nr ${t.certificate_no}` : null, t.provider].filter(Boolean).join(' · ') || '–'}
                   </td>
-                  <td className="py-1 text-right">{canWrite && <button type="button" className="link text-blad" onClick={() => usun(t.id)}>Usuń</button>}</td>
+                  <td className="py-2 text-right">{canWrite && <button type="button" className="link text-blad" onClick={() => usun(t.id)}>Usuń</button>}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
+        </div>
       )}
-      {canWrite && <form className={`${list.length > 0 ? 'mt-6 border-t-2 border-linia pt-5' : 'mt-2'} grid gap-3 sm:grid-cols-3 lg:grid-cols-4`} onSubmit={dodaj} aria-labelledby={`nowe-${emp.id}`}>
+      {canWrite && <form className={`${list.length > 0 ? 'mt-6 border-t-2 border-linia pt-5' : 'mt-2'} grid items-end gap-3 sm:grid-cols-3 lg:grid-cols-4`} onSubmit={dodaj} aria-labelledby={`nowe-${emp.id}`}>
         <h4 id={`nowe-${emp.id}`} className="text-base font-bold uppercase tracking-wide text-znak-ciemny sm:col-span-3 lg:col-span-4">
           {list.length > 0 ? 'Dodaj kolejny dokument' : 'Dodaj dokument'}
         </h4>

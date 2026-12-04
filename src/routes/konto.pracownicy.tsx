@@ -483,7 +483,7 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
       )}
       {canWrite && <form className={`${list.length > 0 ? 'mt-6 border-t-2 border-linia pt-5' : 'mt-2'} grid gap-3 sm:grid-cols-3 lg:grid-cols-4`} onSubmit={dodaj} aria-labelledby={`nowe-${emp.id}`}>
         <h4 id={`nowe-${emp.id}`} className="text-base font-bold uppercase tracking-wide text-znak-ciemny sm:col-span-3 lg:col-span-4">
-          {list.length > 0 ? 'Dodaj kolejne szkolenie' : 'Dodaj szkolenie'}
+          {list.length > 0 ? 'Dodaj kolejny dokument' : 'Dodaj dokument'}
         </h4>
         <div>
           <label htmlFor={`k-${emp.id}`} className="block text-sm font-semibold">Rodzaj</label>

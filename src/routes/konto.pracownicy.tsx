@@ -11,6 +11,8 @@ import {
   employeesCsv,
   formatDate,
   kindLabel,
+  dueLabel,
+  validLabel,
   nextDue,
   RESULTS,
   resultLabel,
@@ -356,7 +358,7 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
                       <p className="text-sm text-tusz-2">{[e.position, e.department, categoryLabel(e.training_category)].filter(Boolean).join(' · ')}</p>
                     </div>
                     <p className={`text-sm font-semibold ${st === 'expired' ? 'text-blad' : st === 'soon' ? 'text-tusz' : 'text-znak'}`}>
-                      {due ? `${kindLabel(due.kind)}: ${st === 'expired' ? 'po terminie' : 'ważne do'} ${formatDate(due.valid_until)}` : 'Brak terminów'}
+                      {due ? `${dueLabel(due.kind)}: ${st === 'expired' ? 'po terminie' : 'ważne do'} ${formatDate(due.valid_until)}` : 'Brak terminów'}
                     </p>
                     <div className="flex gap-3 text-sm">
                       <button type="button" className="link" onClick={() => setOpen(open === e.id ? null : e.id)}>{open === e.id ? 'Zwiń szkolenia' : `Szkolenia (${mine.length})`}</button>
@@ -442,7 +444,7 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
             <tr className="text-tusz-2">
               <th className="py-1 pr-3 font-semibold">Rodzaj</th>
               <th className="py-1 pr-3 font-semibold">Data</th>
-              <th className="py-1 pr-3 font-semibold">Ważne do</th>
+              <th className="py-1 pr-3 font-semibold">Ważne do (wstępne: termin okresowego)</th>
               <th className="py-1 pr-3 font-semibold">Szczegóły</th>
               <th />
             </tr>
@@ -480,7 +482,7 @@ function Szkolenia({ emp, canWrite, companyId, list, rules, onChange }: { emp: E
           <input id={`d-${emp.id}`} type="date" className="pole mt-1 w-full" value={done} onChange={(e) => setDone(e.target.value)} />
         </div>
         <div>
-          <label htmlFor={`v-${emp.id}`} className="block text-sm font-semibold">Ważne do</label>
+          <label htmlFor={`v-${emp.id}`} className="block text-sm font-semibold">{validLabel(kind)}</label>
           <input id={`v-${emp.id}`} type="date" className="pole mt-1 w-full" value={validValue} onChange={(e) => (setValid(e.target.value), setTouched(true))} />
         </div>
         {(kind === 'specjalistyczne' || kind === 'uprawnienia') && (

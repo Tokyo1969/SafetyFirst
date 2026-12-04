@@ -4,9 +4,11 @@
 export const CATEGORIES = [
   { id: 'administracyjno_biurowi', label: 'Administracyjno-biurowi' },
   { id: 'robotniczy', label: 'Robotnicze' },
+  { id: 'robotniczy_niebezpieczne', label: 'Robotnicze – prace szczególnie niebezpieczne' },
   { id: 'inzynieryjno_techniczni', label: 'Inżynieryjno-techniczni' },
   { id: 'pracodawca_kierujacy', label: 'Pracodawcy i osoby kierujące' },
   { id: 'sluzba_bhp', label: 'Służba BHP' },
+  { id: 'pozostali', label: 'Pozostali (np. pracownicy ochrony, lekarze, nauczyciele)' },
 ] as const
 
 export const KINDS = [
@@ -61,6 +63,9 @@ export type Rule = { kind: string; category: string; months: number | null; conf
 
 export const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id
 export const kindLabel = (id: string) => KINDS.find((k) => k.id === id)?.label ?? id
+// Dla szkolenia wstepnego termin w rejestrze to termin szkolenia okresowego (po nim trzeba wykonac okresowe).
+export const dueLabel = (id: string) => (id === 'wstepne' ? 'Szkolenie okresowe (po wstępnym)' : kindLabel(id))
+export const validLabel = (kind: string) => (kind === 'wstepne' ? 'Termin szkolenia okresowego' : 'Ważne do')
 
 // Okres w miesiacach dla rodzaju szkolenia i kategorii (null = brak reguly, wpisz termin recznie).
 export function ruleMonths(rules: Rule[], kind: string, category: string): number | null {
@@ -105,6 +110,8 @@ export function nextDue(trainings: Training[]): { kind: string; valid_until: str
   let best: { kind: string; valid_until: string } | null = null
   for (const t of latest.values()) {
     if (!t.valid_until) continue
+    // Wykonane szkolenie okresowe zastepuje termin wyznaczony przez wstepne.
+    if (t.kind === 'wstepne' && trainings.some((x) => x.kind === 'okresowe' && x.completed_on >= t.completed_on)) continue
     if (!best || t.valid_until < best.valid_until) best = { kind: t.kind, valid_until: t.valid_until }
   }
   return best

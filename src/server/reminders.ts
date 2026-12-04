@@ -1,5 +1,5 @@
 import { site } from '../config/site'
-import { daysUntil, formatDate, kindLabel, todayIso } from '../lib/pracownicy'
+import { daysUntil, dueLabel, formatDate, todayIso } from '../lib/pracownicy'
 import { escapeHtml, layout, mailerConfigured, sendMail } from './mailer'
 import { adminConfigured, adminRest } from './supabase-admin'
 
@@ -16,6 +16,7 @@ type Row = {
   employee_id: string
   kind: string
   label: string | null
+  completed_on: string
   valid_until: string
   employees: { first_name: string; last_name: string; ended_on: string | null } | null
 }
@@ -30,7 +31,7 @@ export async function handleReminders(request: Request): Promise<Response> {
     const today = todayIso()
     const limit = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86400000).toISOString().slice(0, 10)
     const res = await adminRest(
-      `employee_trainings?select=id,company_id,employee_id,kind,label,valid_until,employees(first_name,last_name,ended_on)&valid_until=gte.${today}&valid_until=lte.${limit}`,
+      `employee_trainings?select=id,company_id,employee_id,kind,label,completed_on,valid_until,employees(first_name,last_name,ended_on)&valid_until=gte.${today}&valid_until=lte.${limit}`,
     )
     const all = (await res.json()) as Row[]
     const current = all.filter((t) => t.employees && (!t.employees.ended_on || t.employees.ended_on > today))
@@ -44,7 +45,16 @@ export async function handleReminders(request: Request): Promise<Response> {
       label: string | null
     }[]
     const renewedKeys = new Set(renewed.map((r) => `${r.employee_id}|${r.kind}|${r.label ?? ''}`))
-    const active = current.filter((t) => !renewedKeys.has(`${t.employee_id}|${t.kind}|${t.label ?? ''}`))
+    // Szkolenie okresowe wykonane po wstepnym wylacza przypomnienie o terminie okresowego.
+    const okresowe = (await (await adminRest(`employee_trainings?select=employee_id,completed_on&kind=eq.okresowe&employee_id=in.(${empIds})`)).json()) as {
+      employee_id: string
+      completed_on: string
+    }[]
+    const active = current.filter(
+      (t) =>
+        !renewedKeys.has(`${t.employee_id}|${t.kind}|${t.label ?? ''}`) &&
+        !(t.kind === 'wstepne' && okresowe.some((o) => o.employee_id === t.employee_id && o.completed_on >= t.completed_on)),
+    )
     if (!active.length) return json({ ok: true, sent: 0 })
 
     const ids = active.map((t) => t.id).join(',')
@@ -79,7 +89,7 @@ export async function handleReminders(request: Request): Promise<Response> {
       const e = escapeHtml
       const lines = items.map(
         ({ t, days }) =>
-          `${e(`${t.employees!.last_name} ${t.employees!.first_name}`)}: ${e(kindLabel(t.kind))}${t.label ? ` (${e(t.label)})` : ''}, ważne do ${formatDate(t.valid_until)} (za ${days} dni)`,
+          `${e(`${t.employees!.last_name} ${t.employees!.first_name}`)}: ${e(dueLabel(t.kind))}${t.label ? ` (${e(t.label)})` : ''}, ważne do ${formatDate(t.valid_until)} (za ${days} dni)`,
       )
       const { html, text } = layout([
         '<strong>Zbliżające się terminy szkoleń i badań</strong>',

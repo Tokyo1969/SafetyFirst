@@ -9,6 +9,9 @@ import { adminConfigured, adminRest } from './supabase-admin'
 // Jeden zbiorczy mail na firme, do wlasciciela konta (company_members.role = owner). Tylko firmy z zaakceptowana umowa powierzenia.
 export const REMINDERS_PATH = '/api/cron/przypomnienia'
 const THRESHOLDS = [30, 14, 7, 3]
+// Do czasu wlaczenia site.panel.pracownicy przypomnienia ida tylko do firmy testowej ("NexXsite testowe").
+// Dane i przebieg testu: scripts/test-przypomnien.sql. Po wlaczeniu flagi ta stala nie ma znaczenia.
+const TEST_COMPANY_ID = '8478cc95-ea6e-47bc-9eb0-708f04aa881c'
 
 type Row = {
   id: string
@@ -25,13 +28,13 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 export async function handleReminders(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method' }, 405)
-  if (!site.panel.pracownicy) return json({ ok: true, skipped: 'flag' })
   if (!adminConfigured() || !mailerConfigured()) return json({ ok: false, error: 'not configured' }, 503)
   try {
+    const scope = site.panel.pracownicy ? '' : `&company_id=eq.${TEST_COMPANY_ID}`
     const today = todayIso()
     const limit = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86400000).toISOString().slice(0, 10)
     const res = await adminRest(
-      `employee_trainings?select=id,company_id,employee_id,kind,label,completed_on,valid_until,employees(first_name,last_name,ended_on)&valid_until=gte.${today}&valid_until=lte.${limit}`,
+      `employee_trainings?select=id,company_id,employee_id,kind,label,completed_on,valid_until,employees(first_name,last_name,ended_on)&valid_until=gte.${today}&valid_until=lte.${limit}${scope}`,
     )
     const all = (await res.json()) as Row[]
     const current = all.filter((t) => t.employees && (!t.employees.ended_on || t.employees.ended_on > today))

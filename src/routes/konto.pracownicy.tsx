@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { marked } from 'marked'
 import { site } from '../config/site'
+import umowa from '../content/umowa-powierzenia.md?raw'
 import { kontoClient } from '../lib/konto'
 import { dataPl, pracownicyPreview, useKonto } from '../lib/konto-ctx'
 import {
@@ -36,7 +38,13 @@ import {
 // a po wlaczeniu odblokowuje ja akceptacja umowy w panelu (company_dpa_acceptances, wersjonowana, RLS blokuje zapis bez niej).
 export const Route = createFileRoute('/konto/pracownicy')({ component: Pracownicy })
 
-const DPA_VERSION = 'projekt-2026-11-28'
+// Wersja umowy powierzenia (src/content/umowa-powierzenia.md). Nowa wersja tekstu = nowa wartosc: wlasciciel akceptuje ponownie.
+const DPA_VERSION = '2026-12-04'
+
+function UmowaTekst() {
+  const html = marked.parse(umowa, { async: false, gfm: true })
+  return <div className="dokument max-h-96 overflow-y-auto rounded-xl border border-linia bg-white p-5" tabIndex={0} aria-label="Tekst umowy powierzenia" dangerouslySetInnerHTML={{ __html: html }} />
+}
 
 type Dpa = { id: string; accepted_by_name: string; version: string; accepted_at: string }
 
@@ -79,15 +87,16 @@ function Rejestr() {
   }, [wczytajDpa])
 
   if (!company || dpa === undefined) return <p>Wczytuję…</p>
-  if (!dpa && role !== 'owner')
+  const aktualna = dpa?.version === DPA_VERSION
+  if (!aktualna && role !== 'owner')
     return (
       <section className="panel p-6 sm:p-8">
         <h2 className="text-2xl">Pracownicy</h2>
-        <p className="mt-3">Rejestr pracowników uruchamia właściciel konta, akceptując umowę powierzenia danych. Wróć tu po jej akceptacji.</p>
+        <p className="mt-3">Rejestr pracowników uruchamia właściciel konta, akceptując umowę powierzenia danych{dpa ? ' w aktualnej wersji' : ''}. Wróć tu po jej akceptacji.</p>
       </section>
     )
-  if (!dpa) return <BramkaUmowy companyId={company.id} userId={session.user.id} onDone={wczytajDpa} />
-  return <Lista companyId={company.id} dpa={dpa} />
+  if (!aktualna) return <BramkaUmowy companyId={company.id} userId={session.user.id} onDone={wczytajDpa} />
+  return <Lista companyId={company.id} dpa={dpa!} />
 }
 
 function BramkaUmowy({ companyId, userId, onDone }: { companyId: string; userId: string; onDone: () => Promise<void> }) {
@@ -116,9 +125,10 @@ function BramkaUmowy({ companyId, userId, onDone }: { companyId: string; userId:
         prowadzić rejestr i wysyłać przypomnienia o terminach.
       </p>
       <p className="text-sm text-tusz-2">
-        Zbieramy tylko to, co potrzebne: imię, nazwisko, stanowisko, daty zatrudnienia i szkoleń. Data urodzenia i e-mail są opcjonalne.
-        Nie przechowujemy numerów PESEL.
+        Zbieramy tylko to, co potrzebne: imię, nazwisko, stanowisko, daty zatrudnienia, szkoleń, badań lekarskich i uprawnień. Data urodzenia
+        i e-mail są opcjonalne. Nie przechowujemy numerów PESEL. Przeczytaj umowę poniżej (wersja {DPA_VERSION}).
       </p>
+      <UmowaTekst />
       <div>
         <label htmlFor="dpa-name" className="block text-sm font-semibold">Imię i nazwisko osoby akceptującej</label>
         <input id="dpa-name" className="pole mt-1 w-full max-w-md" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -263,6 +273,10 @@ function Lista({ companyId, dpa }: { companyId: string; dpa: Dpa }) {
           Na e-mail właściciela konta wyślemy przypomnienia o kończących się terminach: 30, 14, 7 i 3 dni przed. Umowa powierzenia
           zaakceptowana: {dataPl(dpa.accepted_at)} ({dpa.accepted_by_name}).
         </p>
+        <details className="mt-2 text-sm">
+          <summary className="link cursor-pointer">Pokaż tekst umowy powierzenia</summary>
+          <div className="mt-3"><UmowaTekst /></div>
+        </details>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {canWrite && (
             <>

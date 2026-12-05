@@ -100,7 +100,7 @@ export async function handleReminders(request: Request): Promise<Response> {
         lines.join('<br>'),
         `Szkolenia i badania możesz odnowić u nas: napisz na ${e(site.emails.main)} albo umów konsultację na stronie. Wpis nowego terminu w panelu wyłącza kolejne przypomnienia.`,
       ])
-      const ok = await sendMail({ to, subject: `Przypomnienie: ${items.length} ${items.length === 1 ? 'termin szkolenia' : 'terminów szkoleń'} wkrótce wygasa`, html, text })
+      const ok = await sendMail({ to, subject: `Przypomnienie: ${items.length} ${subjectTail(items.length)}`, html, text })
       if (!ok) continue
       mails++
       // Zapisujemy wszystkie progi >= obecnego, zeby nie wysylac ich pozniej wstecz.
@@ -118,4 +118,11 @@ export async function handleReminders(request: Request): Promise<Response> {
     console.error('przypomnienia: blad', error)
     return json({ ok: false }, 500)
   }
+}
+
+// Odmiana tematu: 1 termin wygasa, 2-4 (bez 12-14) terminy wygasaja, reszta terminow wygasa.
+function subjectTail(n: number): string {
+  if (n === 1) return 'termin szkolenia wkrótce wygasa'
+  const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)
+  return few ? 'terminy szkoleń wkrótce wygasają' : 'terminów szkoleń wkrótce wygasa'
 }

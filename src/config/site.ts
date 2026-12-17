@@ -68,7 +68,7 @@ export const site = {
   chat: { enabled: true, saveConversations: true },
   // Tryb przerwy (2.12.2026): enabled = true zastepuje cala strone plansza 503 (src/server.ts, maintenancePage).
   // Dzialaja nadal: /admin, webhook Stripe, pobieranie, cron przypomnien. Powrot: enabled = false i push na main.
-  maintenance: { enabled: true },
+  maintenance: { enabled: false },
   // Platnosci online i sklep (/sklep, /sklep/<slug>, /koszyk; Stripe Checkout, powrot na /zamowienie).
   // WYLACZONE do czasu regulaminu sklepu i dokumentow. Podglad przed wlaczeniem: /sklep?platnosci=1 (zapamietany w karcie).
   // Po wlaczeniu: link Sklep i koszyk w naglowku, indeksowanie /sklep (dopisac do SITEMAP_PATHS i produkty do sitemap).
